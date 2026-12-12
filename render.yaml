@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: yosell
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "4000"
+      - key: YOSELL_DB_PATH
+        value: /app/data/yosell.db
+      - key: YOSELL_RECEIPT_SECRET
+        generateValue: true
+      - key: WHATSAPP_VERIFY_TOKEN
+        value: yosell_whatsapp_verify_2026
+    disk:
+      name: yosell-sqlite-data
+      mountPath: /app/data
+      sizeGB: 1

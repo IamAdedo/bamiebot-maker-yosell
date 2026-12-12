@@ -1,0 +1,45 @@
+{
+  "name": "yosell",
+  "private": true,
+  "version": "1.0.0",
+  "description": "YoSell — Chat. Order. Verified. Delivered. WhatsApp commerce OS with server-verified bank transfers, cryptographic receipts, and delivery PINs.",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,green \"tsx watch server/index.ts\" \"vite\"",
+    "build": "tsc --noEmit && vite build",
+    "start": "tsx server/index.ts",
+    "test:unit": "tsx server/test-unit.ts",
+    "test:e2e": "tsx server/test-e2e.ts",
+    "test:stress": "tsx server/test-stress.ts",
+    "test": "tsx server/run-all-tests.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "@whiskeysockets/baileys": "^7.2.1",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "lucide-react": "^0.511.0",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.0",
+    "recharts": "^2.15.3"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.15.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "autoprefixer": "^10.4.21",
+    "concurrently": "^9.1.2",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
