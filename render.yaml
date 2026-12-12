@@ -7,13 +7,23 @@ services:
     envVars:
       - key: PORT
         value: "4000"
+      - key: PUBLIC_BASE_URL
+        value: https://yosell.bamietech.com.ng
       - key: YOSELL_DB_PATH
         value: /app/data/yosell.db
       - key: YOSELL_RECEIPT_SECRET
         generateValue: true
       - key: WHATSAPP_VERIFY_TOKEN
         value: yosell_whatsapp_verify_2026
-    disk:
-      name: yosell-sqlite-data
-      mountPath: /app/data
-      sizeGB: 1
+      - key: SUPABASE_URL
+        value: https://dtuzcccsbowkiunnlniq.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_1VrQJgll1idvvEmU1CAt7Q_EmZgkDLy
+      - key: VITE_SUPABASE_URL
+        value: https://dtuzcccsbowkiunnlniq.supabase.co
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_1VrQJgll1idvvEmU1CAt7Q_EmZgkDLy
+      - key: YOSELL_ADMIN_EMAIL
+        value: bamiebot@gmail.com
+      - key: YOSELL_ADMIN_PASSWORD
+        sync: false
