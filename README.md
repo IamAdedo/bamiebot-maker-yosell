@@ -1,33 +1,59 @@
-# YoSell — Chat. Order. Verified. Delivered.
+# YoSell — From Hello to Paid in Seconds
 
-> Built for **Zura Hack: Beta Edition** (Dec 2026)  
-> Turn chaotic WhatsApp & Instagram DMs into structured orders, server-verified Naira bank transfers, multi-branch inventory locks, tamper-proof QR receipts, and PIN-protected rider deliveries.
+> **Live Production App:** https://yosell.bamietech.com.ng  
+> **Built for Zura Hack: Beta Edition (Dec 2026)** · Tracks: **Fintech & Payments** · **AI & Agents**  
+> **The WhatsApp Social Commerce OS for African Merchants:** turn chaotic English & Pidgin DMs into structured orders, HMAC-SHA512 verified Naira bank transfers, multi-branch stock locks, tamper-proof PNG QR receipts, 4-digit Rider Delivery PINs, and automated Hybrid Split-Fee payouts.
+
+---
+
+## Live Links (Judge Quick Access)
+
+| Surface | Live URL |
+|---|---|
+| **Landing Page** | https://yosell.bamietech.com.ng |
+| **Verified Stores Directory** | https://yosell.bamietech.com.ng/stores |
+| **Hybrid Pricing & Naira Calculator** | https://yosell.bamietech.com.ng/pricing |
+| **Merchant Signup → 5-Step Onboarding** | https://yosell.bamietech.com.ng/signup |
+| **Merchant Sign In** | https://yosell.bamietech.com.ng/login |
+| **Merchant Console** | https://yosell.bamietech.com.ng/dashboard |
+| **Public Storefront Example** | https://yosell.bamietech.com.ng/store/zuri-lagos |
+| **Cryptographic QR Receipt & Anti-Tamper** | https://yosell.bamietech.com.ng/receipt/YS-8401 |
+| **Interactive Sandbox Demo** | https://yosell.bamietech.com.ng/demo |
+
+*Sample Merchant Account on `/login`:* `merchant@zurilagos.com` / `Merchant123!` (or create a brand-new store at `/signup` in 60 seconds).
 
 ---
 
 ## The Real-World Problem
 
-Millions of African merchants sell via WhatsApp and Instagram DMs—and get wrecked by **four daily friction points**:
-1. **Fake Transfer Alert & Edited Receipt Scams:** Scammers edit OPay/bank transfer screenshots and rush riders out before bank SMS delays resolve.
-2. **Messy English & Pidgin DMs:** *"Abeg I want 2 black joggers XL to Lekki"* requires manual quoting, stock checking across branches, and delivery-fee calculation.
-3. **Oversold Inventory Across Branches:** Staff at Lekki, Ikeja, and Abuja sell the same last unit simultaneously.
-4. **Disputed Deliveries:** Buyers claim packages weren't delivered or riders hand off to the wrong recipient.
+Millions of Nigerian and African merchants sell via WhatsApp and Instagram DMs—and lose revenue daily to **four painful leaks**:
+1. **Fake Bank Alert & Edited OPay Screenshot Scams:** Scammers send photoshopped transfer receipts and pressure staff to dispatch riders before real bank settlement clears.
+2. **Messy English & Pidgin DMs:** *"Abeg I want 2 black joggers XL to Lekki"* forces manual quoting, stock checks, and delivery-fee math.
+3. **Oversold Multi-Branch Inventory:** Staff in Lekki, Ikeja, and Abuja accidentally sell the same last item twice.
+4. **Disputed Rider Handovers:** Buyers claim packages never arrived, or riders hand off items to the wrong person.
 
 ---
 
-## How YoSell Solves It
+## How YoSell Solves It (Full Multi-Tenant Business)
 
-1. **Pidgin & English Chat-to-Cart Engine (`server/orderParser.ts`):** Understands casual buyer DMs, resolves products/variants/quantities, selects the nearest stocked branch (`Lekki Phase 1`, `Ikeja City Mall`, `Wuse II Abuja`), reserves stock, and generates a dedicated 10-digit virtual bank account per order.
-2. **Zero-Trust Server Webhook Gate (`server/payments.ts`):** Rejects screenshot claims in chat. Only settles orders when **Paystack (`x-paystack-signature`)** or **Monnify (`monnify-signature`)** HMAC-SHA512 webhooks pass `crypto.timingSafeEqual` AND match the exact Naira total (underpayments and forged signatures are blocked and logged in `webhook_events`).
-3. **Cryptographic QR Receipts (`HMAC-SHA256`) + 4-Digit Delivery PIN:** Every settled order mints a public verifiable receipt (`/receipt/:code`) with a scannable QR code and an anti-tamper verifier, plus a 4-digit PIN required to close rider dispatch.
-4. **Full Merchant Console (`/dashboard`) + Public Storefront (`/store/zuri-lagos`):** Real-time revenue analytics, multi-branch stock management, order dispatch, webhook security audit log, and **1-Tap Human Takeover** to pause the AI bot in any thread.
+1. **Direct Real WhatsApp Bridge (`server/whatsappLive.ts`):** Link any real WhatsApp phone in 10 seconds via **QR Code** or **8-Digit Pairing Code** (no Meta Business approval needed). Also supports **Meta WhatsApp Cloud API v22.0** (`X-Hub-Signature-256`) and **Twilio WhatsApp Sandbox** (TwiML XML).
+2. **Pidgin & English Order AI (`server/orderParser.ts`):** Understands casual DMs and numbered `1`–`8` + `A`/`B`/`C` menus, selects the nearest stocked branch with automatic fallback, locks inventory, and mints a dedicated 10-digit virtual bank account per order.
+3. **Zero-Trust Screenshot Shield & HMAC-SHA512 Payment Gate (`server/payments.ts`):** Rejects image screenshots and *"I don pay"* chat claims automatically. Orders settle **only** when Paystack (`x-paystack-signature`) or Monnify (`monnify-signature`) HMAC-SHA512 webhooks pass `crypto.timingSafeEqual` for the exact Naira amount (forged signatures → `401`, underpayments → `422`).
+4. **Tamper-Proof PNG QR Receipts (`HMAC-SHA256`) + 4-Digit Rider PIN:** Every settled order sends a real scannable PNG QR receipt image directly into the buyer's WhatsApp chat, links to `/receipt/:code`, and enforces a 4-digit buyer PIN before riders can mark orders `DELIVERED`.
+5. **Hybrid Split-Fee + SaaS Monetization (`server/pricing.ts`):**
+   - **Starter:** ₦0/mo + **1.0%** per verified order (capped at ₦1,500) · 1 branch · 25 SKUs
+   - **Growth:** ₦12,500/mo + **0.5%** per verified order (capped at ₦1,000) · 3 branches · 500 SKUs
+   - **Scale:** ₦35,000/mo + **0.25%** per verified order (capped at ₦750) · 25 branches · 5,000 SKUs
+6. **Multi-Tenant Onboarding, Founder Super-Admin Panel & Supabase Cloud:**
+   - 5-step merchant onboarding wizard (`/onboarding`), searchable verified directory (`/stores`), and a role-protected **Founder Super-Admin Panel** (`/admin`) tracking Platform GMV, Split-Fee Revenue, SaaS MRR, merchant verification/suspension, Global Split-Fee Ledger, and Global Fraud Radar.
+   - Backed by **Supabase** (Postgres 17 + Row-Level Security + Supabase Auth) with **automatic local SQLite fallback** (`node:sqlite`) so anyone can clone and run locally with zero external keys.
 
 ---
 
 ## Quickstart (One Command)
 
 ### Prerequisites
-- **Node.js v22+** (uses Node's built-in `node:sqlite`, zero C++ native build tools required)
+- **Node.js v22+** (uses Node's built-in `node:sqlite` and `node:crypto.scryptSync` — zero native C++ addons)
 
 ### Run Locally
 
@@ -36,8 +62,8 @@ npm install
 npm run dev
 ```
 
-- **Frontend (Vite):** `http://localhost:5173`
-- **Backend API (Express + SQLite):** `http://localhost:4000`
+- **Frontend (Vite + React 19):** `http://localhost:5173`
+- **Backend API (Express 5):** `http://localhost:4000`
 
 ### Production Build & Run
 
@@ -46,55 +72,20 @@ npm run build
 npm start
 ```
 
-### Run Automated Tests (Unit + E2E + 20x WhatsApp Stress Suite)
+### Run Automated Verification Suite (53 Checks)
 
 ```bash
 npm test
 ```
 
-Individual suites:
-- `npm run test:unit` — Pidgin/English NLP, interactive list/button flows, screenshot shield, Meta `X-Hub-Signature-256`, Paystack/Monnify HMAC-SHA512, receipt HMAC-SHA256
-- `npm run test:e2e` — Full REST + webhook + PIN lifecycle checks
-- `npm run test:stress` — 20 consecutive signed WhatsApp Cloud API full-lifecycle iterations + exact 3-branch stock conservation checks
+- **Unit Suite (`npm run test:unit`):** **17/17 checks** — Pidgin/English NLP, numbered `1`–`8` + `A`/`B`/`C` checkout, Screenshot Shield, Meta `X-Hub-Signature-256`, Paystack/Monnify HMAC-SHA512, Receipt HMAC-SHA256, Hybrid Split Fee caps, and `scryptSync` auth.
+- **E2E Suite (`npm run test:e2e`):** **16/16 checks** — full REST + webhook + 4-digit PIN lifecycle, Twilio TwiML, signup → 5-step onboarding → `/api/stores`, RBAC (`403` vs `200` on `/api/admin/overview`), and admin merchant governance.
+- **WhatsApp Stress Suite (`npm run test:stress`):** **20/20 consecutive** signed WhatsApp Cloud API full-lifecycle iterations with exact 3-branch stock conservation.
 
 ---
 
-## Running Live End-to-End on Real WhatsApp (Zero Sandbox Needed!)
+## Tech Stack & Credits
 
-### Recommended — Direct Real WhatsApp Link (10 Seconds, Zero API Keys)
-1. Start YoSell (`npm run dev` or `npm start`) and open **Merchant Console** (`/dashboard`) → **Connect WhatsApp** (or **Security & Settings**).
-2. Click **Generate WhatsApp QR Code** and scan it with your phone (**WhatsApp → Settings → Linked Devices → Link a Device**), **OR** enter your WhatsApp phone number (`234809...`) to get an **8-Digit Pairing Code**.
-3. Once connected (**LIVE ON REAL WHATSAPP**), text your linked WhatsApp number from any buyer phone:
-   - `"Show me what you sell"` → numbered catalog (`1`–`8`) → reply `"2"` → reply `"A"` (Lekki) → instant virtual transfer account!
-   - `"Abeg I want 2 black joggers XL to Lekki"` → instant structured order!
-   - Send any bank transfer screenshot image → **Screenshot Shield** blocks it immediately!
-   - When Paystack/Monnify (or Console webhook verify) settles the order, YoSell automatically sends a **real scannable PNG QR receipt image** + **4-digit Delivery PIN** straight into the buyer's WhatsApp chat!
-
-### Alternative Production Webhook Options
-- **Twilio WhatsApp Sandbox:** Set Twilio's webhook (`POST`) to `https://<your-domain>/api/webhooks/twilio-whatsapp` and add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` in `.env`.
-- **Meta WhatsApp Cloud API v22.0:** Fill `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, and `PUBLIC_BASE_URL` in `.env`, and point Meta Webhooks to `GET/POST https://<your-domain>/api/webhooks/whatsapp`.
-
-### One-Click Cloud Deploy (Render / Docker)
-Includes [Dockerfile](Dockerfile) and [render.yaml](render.yaml) with persistent `/app/data` SQLite storage.
-
----
-
-## Key Routes & Endpoints
-
-- `/` — Product landing page & architecture showcase
-- `/demo` — **Interactive Live Sandbox** (WhatsApp buyer phone ↔ real-time Merchant Ops & Webhook Simulator)
-- `/dashboard` — Merchant Console (KPIs, Orders & PIN Dispatch, Inbox & Human Takeover, Multi-Branch Catalog, Webhook Security Audit)
-- `/store/zuri-lagos` — Mobile-first Public Storefront with cart & instant virtual-account checkout
-- `/receipt/YS-8401` — Public Cryptographic QR Receipt & interactive Anti-Tamper Check
-- `POST /api/webhooks/paystack` & `POST /api/webhooks/monnify` — Production HMAC-SHA512 payment webhooks
-- `GET/POST /api/webhooks/whatsapp` — WhatsApp Cloud API verification & inbound message handler
-
----
-
-## 2-Minute X Demo Script (`#zurahack` `@zura_hack`)
-
-1. Open `/demo`: tap *"Abeg I want 2 black joggers XL to Lekki Phase 1"* → watch YoSell lock Lekki stock and mint a dedicated Moniepoint virtual account.
-2. Tap *"I don pay via OPay oh, see my alert!"* → watch YoSell refuse unverified chat claims.
-3. Click **Simulate Fake Alert / Forged Signature** → blocked with `401` in the Webhook Audit Feed.
-4. Click **Simulate Verified Transfer (HMAC-SHA512)** → order settles instantly, Lekki stock drops by 2, and QR Receipt + 4-digit Delivery PIN unlock inside the WhatsApp chat.
-5. Open `/receipt/...` and click **Test Anti-Tamper Check** → watch the cryptographic seal catch a ₦50,000 fake receipt edit immediately.
+- **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS 3, React Router 7, Recharts, Lucide Icons, `Black Ops One` + `Satoshi` + `JetBrains Mono`
+- **Backend:** Node.js 24, Express 5, `node:sqlite`, `node:crypto`, `@whiskeysockets/baileys` (real WhatsApp multi-device bridge), `qrcode` (PNG QR receipts)
+- **Cloud & Deployment:** Supabase (`@supabase/supabase-js`, Postgres 17 + RLS), Docker + Render (`yosell.bamietech.com.ng`)
