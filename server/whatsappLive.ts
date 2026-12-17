@@ -105,12 +105,13 @@ export async function disconnectLiveWhatsApp(clearAuth = true): Promise<LiveWhat
 
 export async function connectLiveWhatsApp(options?: {
   pairingPhone?: string;
+  forceReconnect?: boolean;
 }): Promise<LiveWhatsAppState> {
   if (process.env.YOSELL_DB_PATH === ':memory:') {
     return getLiveWhatsAppState();
   }
 
-  if (sock && (state.status === 'connected' || state.status === 'connecting')) {
+  if (!options?.forceReconnect && sock && (state.status === 'connected' || state.status === 'connecting')) {
     if (!options?.pairingPhone) {
       return getLiveWhatsAppState();
     }
@@ -215,11 +216,18 @@ export async function connectLiveWhatsApp(options?: {
         state.connectedPhone = null;
         state.connectedName = null;
       } else {
+        // CRITICAL FIX: clear dead socket reference so reconnectTimer doesn't deadlock on `if (sock && status === 'connecting')`!
+        sock = null;
         state.status = 'connecting';
-        state.lastError = 'Reconnecting to WhatsApp…';
+        state.qrCodeDataUrl = null;
+        state.pairingCode = null;
+        state.lastError =
+          statusCode === DisconnectReason.restartRequired
+            ? 'Pairing accepted! Finishing WhatsApp connection…'
+            : 'Reconnecting to WhatsApp…';
         reconnectTimer = setTimeout(() => {
-          void connectLiveWhatsApp();
-        }, 2500);
+          void connectLiveWhatsApp({ forceReconnect: true });
+        }, statusCode === DisconnectReason.restartRequired ? 800 : 2500);
       }
     }
   });
