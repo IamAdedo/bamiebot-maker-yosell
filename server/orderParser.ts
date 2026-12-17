@@ -547,10 +547,10 @@ export async function processBuyerChatMessage(params: {
     }
   }
 
-  // 7. Track Order
+  // 7. Track Order (avoid colliding with "WhatsApp Status" in Status Order Links!)
   const trackIdCode = interactiveId?.startsWith('TRACK:') ? interactiveId.slice(6) : null;
   const trackMatch = trackIdCode || text.match(/YS-\d{4}/i)?.[0];
-  if (trackMatch || /(track|where is my order|where my order|status)/.test(lower)) {
+  if (trackMatch || /(track|where is my order|where my order|order status|check status)/.test(lower)) {
     const targetOrder = trackMatch
       ? queryOne<Order>('SELECT * FROM orders WHERE order_code = ?', trackMatch.toUpperCase())
       : queryOne<Order>('SELECT * FROM orders WHERE conversation_id = ? ORDER BY id DESC LIMIT 1', conversationId);
@@ -572,11 +572,13 @@ export async function processBuyerChatMessage(params: {
     }
   }
 
-  // 8. Catalog / Interactive List Menu
+  // 8. Catalog / Interactive List Menu (English, Pidgin, Yorùbá, Hausa, Igbo)
+  const isStatusOrderLink = /yosell\s+order|item\s+#/i.test(lower);
   if (
-    interactiveId === 'MENU' ||
-    /^(hi|hello|hey|good morning|good afternoon|start)\b/i.test(lower) ||
-    /(menu|catalog|catalogue|what do you sell|what you sell|wetin you get|wetin you sell|wetin dey|show products|show me.*sell|price list)/.test(lower)
+    !isStatusOrderLink &&
+    (interactiveId === 'MENU' ||
+      /^(hi|hello|hey|good morning|good afternoon|start|how far|e kaaro|bawo ni|sannu|ina kwana|kedu|ndewo)\b/i.test(lower) ||
+      /(menu|catalog|catalogue|what do you sell|what you sell|wetin you get|wetin you sell|wetin dey|show products|show me.*sell|price list)/.test(lower))
   ) {
     const listMenu: WhatsAppListMenu = {
       buttonText: 'Browse Catalog',
@@ -601,9 +603,30 @@ export async function processBuyerChatMessage(params: {
     return { conversationId, botPaused: false, messagesAdded: added, activeOrder: latestOrder || null };
   }
 
-  // 9. Product Matching (English + Nigerian Pidgin + Price Inquiries)
+  // 9. Product Matching (Smart Status Order Links by SKU + Dynamic Catalog Names + English/Pidgin/Local Aliases)
   const matchedItems: OrderItem[] = [];
   const matchedProductIds = new Set<number>();
+
+  // 9a. Direct SKU match (e.g., from YoSell Status Studio Smart Order Link: "YoSell Order ZURI-HD-01")
+  for (const product of products) {
+    if (matchedProductIds.has(product.id)) continue;
+    const skuLower = product.sku.toLowerCase();
+    const nameLower = product.name.toLowerCase();
+    if (lower.includes(skuLower) || (nameLower.length >= 4 && lower.includes(nameLower))) {
+      matchedProductIds.add(product.id);
+      const qty = extractQuantityBeforeKeyword(text, lower.includes(skuLower) ? product.sku : product.name);
+      const variant = pickVariant(text, product.variants_json);
+      matchedItems.push({
+        productId: product.id,
+        sku: product.sku,
+        name: product.name,
+        variant,
+        quantity: qty,
+        unitPriceNgn: product.price_ngn,
+        lineTotalNgn: product.price_ngn * qty,
+      });
+    }
+  }
 
   for (const mapping of PRODUCT_ALIASES) {
     const hitKw = mapping.keywords.find((kw) => new RegExp(`\\b${kw}\\b`, 'i').test(lower));

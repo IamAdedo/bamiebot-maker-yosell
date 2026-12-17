@@ -49,13 +49,13 @@ const MERCHANT_TABS = [
   },
   {
     id: 'conversations',
-    label: 'WhatsApp & Takeover',
+    label: 'Status & AI Bot',
     icon: MessageSquareText,
-    headline: 'Close Pidgin & English orders automatically — or step in with one tap.',
-    desc: 'Link your real WhatsApp number in 10 seconds via QR or 8-digit pairing code. YoSell handles catalog menus, quotes, and fake-alert blocking, and pauses whenever a human staff takes over.',
+    headline: 'Post 9:16 WhatsApp Statuses in 5 languages — then close every DM automatically.',
+    desc: 'Generate 9:16 Status posters with AI captions in English, Pidgin, Yorùbá, Hausa & Igbo plus an embedded Smart Order Link. When buyers tap it, YoSell locks stock, quotes the bank account, and blocks fake alerts automatically.',
     stats: [
+      ['Status Studio', '9:16 PNG · 5 Languages'],
       ['Real WhatsApp', 'QR Linked + Cloud API'],
-      ['Order Fluency', 'English & Nigerian Pidgin'],
       ['Staff Control', '1-Tap Human Takeover'],
     ],
   },

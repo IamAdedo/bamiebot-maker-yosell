@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { YoSellMark } from '../components/Navbar';
 import { StatusBadge } from '../components/StatusBadge';
+import { StatusStudio } from '../components/StatusStudio';
 import { useAuth } from '../lib/auth';
 import {
   api,
@@ -58,7 +59,7 @@ import {
 } from '../lib/api';
 import { formatNaira, formatShortDate, formatTimeAgo, parseItems } from '../lib/format';
 
-type Tab = 'overview' | 'orders' | 'inbox' | 'catalog' | 'security';
+type Tab = 'overview' | 'orders' | 'inbox' | 'catalog' | 'status' | 'security';
 
 export function DashboardPage() {
   const { user, logout, refresh: refreshAuth } = useAuth();
@@ -285,6 +286,7 @@ export function DashboardPage() {
     { id: 'orders', label: 'Orders & Dispatch', icon: ShoppingBag },
     { id: 'inbox', label: 'Inbox & Takeover', icon: Inbox },
     { id: 'catalog', label: 'Catalog & Branches', icon: Package },
+    { id: 'status', label: 'Status Studio', icon: Sparkles },
     { id: 'security', label: 'Security & Settings', icon: Settings },
   ];
 
@@ -1352,11 +1354,16 @@ export function DashboardPage() {
               </div>
             </div>
           )}
+
+          {/* ==================== STATUS STUDIO (9:16 POSTERS + 5-LANGUAGE AI CAPTIONS) ==================== */}
+          {tab === 'status' && (
+            <StatusStudio merchant={merchant} products={products} onNotify={notify} />
+          )}
         </main>
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-gray-200 bg-white/95 backdrop-blur-md lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-gray-200 bg-white/95 backdrop-blur-md lg:hidden">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
