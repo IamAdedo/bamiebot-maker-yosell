@@ -34,6 +34,7 @@ import { processBuyerChatMessage } from './orderParser.ts';
 import {
   buildTwimlXml,
   markWhatsAppMessageRead,
+  normalizeWhatsAppPhone,
   sendWhatsAppDeliveryConfirmed,
   sendWhatsAppDispatchUpdate,
   sendWhatsAppReply,
@@ -1106,8 +1107,9 @@ export function createApp() {
     res.status(201).json({ message });
   });
 
-  // 9. Interactive Buyer Chat Sandbox
+  // 9. Interactive Buyer Chat Sandbox (multi-tenant scoped to signed-in merchant!)
   app.post('/api/chat/send', async (req, res) => {
+    const merchantId = resolveMerchantId(req);
     const { conversationId, buyerName, buyerPhone, channel, text, messageKind, interactiveId } = req.body || {};
     if (!text || !String(text).trim()) {
       res.status(400).json({ error: 'Message text is required' });
@@ -1115,6 +1117,7 @@ export function createApp() {
     }
     try {
       const result = await processBuyerChatMessage({
+        merchantId,
         conversationId: conversationId ? Number(conversationId) : undefined,
         buyerName,
         buyerPhone,
@@ -1127,6 +1130,171 @@ export function createApp() {
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
     }
+  });
+
+  // 9b. Confirmly-Style Public "Shop on WhatsApp" Storefront & Checkout API
+  app.get('/api/shop/stores', (_req, res) => {
+    const stores = queryAll<Merchant & { products_count: number; categories: string }>(`
+      SELECT m.*,
+        (SELECT COUNT(*) FROM products p WHERE p.merchant_id = m.id AND p.active = 1) AS products_count,
+        COALESCE((SELECT GROUP_CONCAT(DISTINCT p.category) FROM products p WHERE p.merchant_id = m.id AND p.active = 1), 'Store') AS categories
+      FROM merchants m
+      ORDER BY m.id DESC
+    `);
+    res.json({ stores });
+  });
+
+  app.get('/api/shop/stores/:slug', (req, res) => {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const merchant = queryOne<Merchant>('SELECT * FROM merchants WHERE LOWER(slug) = ?', slug);
+    if (!merchant) {
+      res.status(404).json({ error: 'Store not found' });
+      return;
+    }
+    const products = queryAll<Product>(
+      'SELECT * FROM products WHERE merchant_id = ? AND active = 1 ORDER BY id DESC',
+      merchant.id
+    );
+    const branches = queryAll<Branch>(
+      'SELECT * FROM branches WHERE merchant_id = ? AND active = 1 ORDER BY id ASC',
+      merchant.id
+    );
+    res.json({ merchant, products, branches });
+  });
+
+  app.post('/api/shop/checkout', async (req, res) => {
+    const db = getDb();
+    const { storeSlug, customerName, customerPhone, items, branchName, deliveryAddress } = req.body || {};
+    if (!storeSlug || !Array.isArray(items) || items.length === 0) {
+      res.status(400).json({ error: 'storeSlug and at least one cart item are required' });
+      return;
+    }
+    const merchant = queryOne<Merchant>('SELECT * FROM merchants WHERE LOWER(slug) = ?', String(storeSlug).trim().toLowerCase());
+    if (!merchant) {
+      res.status(404).json({ error: 'Store not found' });
+      return;
+    }
+    const branches = queryAll<Branch>('SELECT * FROM branches WHERE merchant_id = ? AND active = 1 ORDER BY id ASC', merchant.id);
+    const products = queryAll<Product>('SELECT * FROM products WHERE merchant_id = ? AND active = 1', merchant.id);
+
+    const chosenBranch =
+      branches.find((b) => b.name === branchName) ||
+      branches[0] || {
+        name: 'Store Pickup',
+        city: 'Lagos',
+        delivery_fee_ngn: 0,
+      };
+
+    const orderItems: OrderItem[] = [];
+    for (const raw of items) {
+      const prod = products.find((p) => p.id === Number(raw.productId));
+      if (!prod) continue;
+      const qty = Math.max(1, Math.min(20, Number(raw.quantity) || 1));
+      const variant = String(raw.variant || 'Standard').slice(0, 80);
+      orderItems.push({
+        productId: prod.id,
+        sku: prod.sku,
+        name: prod.name,
+        variant,
+        quantity: qty,
+        unitPriceNgn: prod.price_ngn,
+        lineTotalNgn: prod.price_ngn * qty,
+      });
+    }
+    if (orderItems.length === 0) {
+      res.status(400).json({ error: 'No valid products found in cart' });
+      return;
+    }
+
+    const subtotalNgn = orderItems.reduce((s, it) => s + it.lineTotalNgn, 0);
+    const deliveryFeeNgn = chosenBranch.delivery_fee_ngn || 0;
+    const totalNgn = subtotalNgn + deliveryFeeNgn;
+    const now = new Date().toISOString();
+    const cleanPhone = normalizeWhatsAppPhone(String(customerPhone || `+234809${randomInt(1000000, 9999999)}`));
+    const cleanName = String(customerName || 'WhatsApp Shopper').trim().slice(0, 80);
+
+    let customer = queryOne<Customer>('SELECT * FROM customers WHERE phone = ?', cleanPhone);
+    if (!customer) {
+      const cRes = db
+        .prepare('INSERT INTO customers (phone, name, channel, total_spent_ngn, orders_count, created_at) VALUES (?, ?, ?, 0, 0, ?)')
+        .run(cleanPhone, cleanName, 'whatsapp', now);
+      customer = queryOne<Customer>('SELECT * FROM customers WHERE id = ?', Number(cRes.lastInsertRowid))!;
+    }
+
+    let conv = queryOne<{ id: number }>(
+      "SELECT id FROM conversations WHERE customer_id = ? AND status != 'archived' ORDER BY id DESC LIMIT 1",
+      customer.id
+    );
+    if (!conv) {
+      const cvRes = db
+        .prepare('INSERT INTO conversations (customer_id, channel, status, bot_paused, last_message_at) VALUES (?, ?, ?, 0, ?)')
+        .run(customer.id, 'whatsapp', 'open', now);
+      conv = { id: Number(cvRes.lastInsertRowid) };
+    }
+
+    let orderCode = `YS-${randomInt(10000, 99999)}`;
+    while (queryOne<{ id: number }>('SELECT id FROM orders WHERE order_code = ?', orderCode)) {
+      orderCode = `YS-${randomInt(10000, 99999)}`;
+    }
+
+    const virtualAcct = await createVirtualPaymentAccount({
+      provider: merchant.settlement_provider,
+      orderCode,
+      amountNgn: totalNgn,
+      customerName: customer.name,
+      customerPhone: customer.phone,
+    });
+
+    const oRes = db
+      .prepare(`
+        INSERT INTO orders (
+          order_code, merchant_id, customer_id, conversation_id, branch_name,
+          delivery_address, delivery_zone, items_json, subtotal_ngn, delivery_fee_ngn,
+          total_ngn, status, virtual_bank, virtual_account_number, virtual_account_name,
+          payment_provider, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AWAITING_PAYMENT', ?, ?, ?, ?, ?)
+      `)
+      .run(
+        orderCode,
+        merchant.id,
+        customer.id,
+        conv.id,
+        chosenBranch.name,
+        String(deliveryAddress || chosenBranch.city || 'Store Pickup').slice(0, 600),
+        chosenBranch.city || chosenBranch.name,
+        JSON.stringify(orderItems),
+        subtotalNgn,
+        deliveryFeeNgn,
+        totalNgn,
+        virtualAcct.bank,
+        virtualAcct.accountNumber,
+        virtualAcct.accountName,
+        merchant.settlement_provider,
+        now
+      );
+
+    for (const item of orderItems) {
+      db.prepare('UPDATE products SET reserved_stock = reserved_stock + ? WHERE id = ?').run(item.quantity, item.productId);
+    }
+
+    const order = queryOne<Order>('SELECT * FROM orders WHERE id = ?', Number(oRes.lastInsertRowid))!;
+    const itemLines = orderItems.map((i) => `${i.quantity} × ${i.name} (${i.variant}) — NGN ${i.lineTotalNgn.toLocaleString('en-NG')}`).join('\n');
+    const waText = `✅ *Order ${order.order_code} confirmed — ${merchant.name}*\n${itemLines}\nDelivery (${order.branch_name}): NGN ${order.delivery_fee_ngn.toLocaleString('en-NG')}\n💰 *Total due: NGN ${order.total_ngn.toLocaleString('en-NG')}*\n\nTransfer directly to:\n${order.virtual_bank}\n*${order.virtual_account_number}*\n${order.virtual_account_name}\n\n_We verify every payment automatically — no screenshots needed. Your QR receipt & Delivery PIN land here the moment it's confirmed._`;
+
+    db.prepare('INSERT INTO messages (conversation_id, sender, body, message_type, metadata_json, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+      conv.id,
+      'bot',
+      waText,
+      'payment_prompt',
+      JSON.stringify({ orderCode: order.order_code, totalNgn: order.total_ngn }),
+      now
+    );
+
+    if (customerPhone) {
+      await sendWhatsAppReply(customer.phone, waText, { kind: 'shop_checkout' }).catch(() => {});
+    }
+
+    res.status(201).json({ order, merchant, items: orderItems });
   });
 
   // 10. Public Cryptographic Receipts & Verification
@@ -1321,8 +1489,9 @@ export function createApp() {
 
   app.post('/api/whatsapp/live/connect', async (req, res) => {
     try {
+      const merchantId = resolveMerchantId(req);
       const pairingPhone = req.body?.pairingPhone ? String(req.body.pairingPhone) : undefined;
-      const status = await connectLiveWhatsApp({ pairingPhone });
+      const status = await connectLiveWhatsApp({ pairingPhone, merchantId });
       res.json(status);
     } catch (err) {
       res.status(500).json({ error: (err as Error).message, ...getLiveWhatsAppState() });

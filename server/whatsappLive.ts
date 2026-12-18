@@ -23,12 +23,39 @@ export interface LiveWhatsAppState {
   pairingCode: string | null;
   connectedPhone: string | null;
   connectedName: string | null;
+  merchantId: number | null;
   lastError: string | null;
   inboundCount: number;
   outboundCount: number;
 }
 
 const AUTH_DIR = path.join(process.cwd(), 'data', 'baileys_auth');
+const BINDING_FILE = path.join(AUTH_DIR, 'merchant_binding.json');
+
+function loadBoundMerchantId(): number | null {
+  try {
+    if (fs.existsSync(BINDING_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(BINDING_FILE, 'utf8')) as { merchantId?: number };
+      if (typeof raw.merchantId === 'number' && raw.merchantId > 0) return raw.merchantId;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function saveBoundMerchantId(merchantId: number | null): void {
+  try {
+    fs.mkdirSync(AUTH_DIR, { recursive: true });
+    if (merchantId === null) {
+      if (fs.existsSync(BINDING_FILE)) fs.unlinkSync(BINDING_FILE);
+    } else {
+      fs.writeFileSync(BINDING_FILE, JSON.stringify({ merchantId }), 'utf8');
+    }
+  } catch {
+    // ignore
+  }
+}
 
 let sock: WASocket | null = null;
 let manualDisconnect = false;
@@ -41,6 +68,7 @@ const state: LiveWhatsAppState = {
   pairingCode: null,
   connectedPhone: null,
   connectedName: null,
+  merchantId: loadBoundMerchantId(),
   lastError: null,
   inboundCount: 0,
   outboundCount: 0,
@@ -99,6 +127,8 @@ export async function disconnectLiveWhatsApp(clearAuth = true): Promise<LiveWhat
   state.pairingCode = null;
   state.connectedPhone = null;
   state.connectedName = null;
+  state.merchantId = null;
+  saveBoundMerchantId(null);
   state.lastError = null;
   return getLiveWhatsAppState();
 }
@@ -106,7 +136,12 @@ export async function disconnectLiveWhatsApp(clearAuth = true): Promise<LiveWhat
 export async function connectLiveWhatsApp(options?: {
   pairingPhone?: string;
   forceReconnect?: boolean;
+  merchantId?: number;
 }): Promise<LiveWhatsAppState> {
+  if (typeof options?.merchantId === 'number' && options.merchantId > 0) {
+    state.merchantId = options.merchantId;
+    saveBoundMerchantId(options.merchantId);
+  }
   if (process.env.YOSELL_DB_PATH === ':memory:') {
     return getLiveWhatsAppState();
   }
@@ -270,6 +305,7 @@ export async function connectLiveWhatsApp(options?: {
 
       try {
         await processBuyerChatMessage({
+          merchantId: state.merchantId ?? undefined,
           buyerPhone: buyerPhone || remoteJid,
           buyerName: msg.pushName || 'WhatsApp Buyer',
           channel: 'whatsapp',

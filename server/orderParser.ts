@@ -124,6 +124,7 @@ function nextOrderCode(): string {
 }
 
 async function createOrderForConversation(params: {
+  merchantId: number;
   conversationId: number;
   customer: Customer;
   matchedItems: OrderItem[];
@@ -179,10 +180,11 @@ async function createOrderForConversation(params: {
           delivery_address, delivery_zone, items_json, subtotal_ngn, delivery_fee_ngn,
           total_ngn, status, virtual_bank, virtual_account_number, virtual_account_name,
           payment_provider, created_at
-        ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AWAITING_PAYMENT', ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AWAITING_PAYMENT', ?, ?, ?, ?, ?)
       `)
       .run(
         orderCode,
+        params.merchantId,
         params.customer.id,
         params.conversationId,
         selectedBranch,
@@ -224,6 +226,7 @@ export interface ChatProcessResponse {
 }
 
 export async function processBuyerChatMessage(params: {
+  merchantId?: number;
   conversationId?: number;
   buyerName?: string;
   buyerPhone?: string;
@@ -332,11 +335,20 @@ export async function processBuyerChatMessage(params: {
     return { conversationId, botPaused: true, messagesAdded: added, activeOrder: latestOrder || null };
   }
 
-  const merchant = queryOne<{ id: number; name: string; settlement_provider: PaymentProvider }>(
-    'SELECT * FROM merchants WHERE id = 1'
-  )!;
-  const branches = queryAll<Branch>('SELECT * FROM branches WHERE merchant_id = 1 AND active = 1');
-  const products = queryAll<Product>('SELECT * FROM products WHERE merchant_id = 1 AND active = 1');
+  const requestedMerchantId = params.merchantId && params.merchantId > 0 ? params.merchantId : 1;
+  const merchant =
+    queryOne<{ id: number; slug: string; name: string; settlement_provider: PaymentProvider }>(
+      'SELECT id, slug, name, settlement_provider FROM merchants WHERE id = ?',
+      requestedMerchantId
+    ) ||
+    queryOne<{ id: number; slug: string; name: string; settlement_provider: PaymentProvider }>(
+      'SELECT id, slug, name, settlement_provider FROM merchants ORDER BY id ASC LIMIT 1'
+    )!;
+  const targetMerchantId = merchant.id;
+  const branches = queryAll<Branch>('SELECT * FROM branches WHERE merchant_id = ? AND active = 1', targetMerchantId);
+  const products = queryAll<Product>('SELECT * FROM products WHERE merchant_id = ? AND active = 1', targetMerchantId);
+  const publicBaseUrl = (process.env.PUBLIC_APP_URL || 'https://yosell.bamietech.com.ng').replace(/\/+$/, '');
+  const shopUrl = `${publicBaseUrl}/shop/${encodeURIComponent(merchant.slug)}?phone=${encodeURIComponent(customer.phone)}`;
 
   // 1. Screenshot / Image Shield (Zero trust for uploaded alert screenshots)
   if (kind === 'image') {
@@ -365,7 +377,7 @@ export async function processBuyerChatMessage(params: {
     db.prepare('UPDATE conversations SET bot_paused = 1 WHERE id = ?').run(conversationId);
     await replyWithOutbox(
       'system',
-      'Human Takeover Activated: AI auto-responder is now paused. A live Zuri Streetwear & Tech staff member has joined this WhatsApp thread.',
+      `Human Takeover Activated: AI auto-responder is now paused. A live ${merchant.name} staff member has joined this WhatsApp thread.`,
       'alert',
       { metadata: { takeover: true } }
     );
@@ -515,6 +527,7 @@ export async function processBuyerChatMessage(params: {
         lineTotalNgn: prod.price_ngn,
       };
       const created = await createOrderForConversation({
+        merchantId: targetMerchantId,
         conversationId,
         customer,
         matchedItems: [item],
@@ -577,25 +590,29 @@ export async function processBuyerChatMessage(params: {
   if (
     !isStatusOrderLink &&
     (interactiveId === 'MENU' ||
-      /^(hi|hello|hey|good morning|good afternoon|start|how far|e kaaro|bawo ni|sannu|ina kwana|kedu|ndewo)\b/i.test(lower) ||
+      /^(hi|hello|hey|good morning|good afternoon|start|shop|shop now|how far|e kaaro|bawo ni|sannu|ina kwana|kedu|ndewo)\b/i.test(lower) ||
       /(menu|catalog|catalogue|what do you sell|what you sell|wetin you get|wetin you sell|wetin dey|show products|show me.*sell|price list)/.test(lower))
   ) {
     const listMenu: WhatsAppListMenu = {
       buttonText: 'Browse Catalog',
-      sectionTitle: 'Zuri Streetwear & Tech',
+      sectionTitle: merchant.name.slice(0, 24),
       items: products.slice(0, 8).map((p) => ({
         id: `SKU:${p.sku}`,
         title: p.name.slice(0, 24),
         description: `₦${p.price_ngn.toLocaleString('en-NG')} · Lekki:${p.stock_lekki} Ikeja:${p.stock_ikeja} Abj:${p.stock_abuja}`,
       })),
     };
-    const lines = products
-      .slice(0, 8)
-      .map((p, idx) => `*${idx + 1}.* ${p.name} — ₦${p.price_ngn.toLocaleString('en-NG')}`)
-      .join('\n');
+    const lines =
+      products.length > 0
+        ? products
+            .slice(0, 8)
+            .map((p, idx) => `*${idx + 1}.* ${p.name} — ₦${p.price_ngn.toLocaleString('en-NG')}`)
+            .join('\n')
+        : '_No products added yet — open your YoSell Merchant Dashboard to add your store items._';
+    const sampleName = products[0]?.name || 'your item';
     await replyWithOutbox(
       'bot',
-      `Welcome to *${merchant.name}* on WhatsApp!\n${lines}\n\nReply *1–${Math.min(8, products.length)}* to pick an item, or text e.g. _"Abeg I want 2 black joggers XL to Lekki"_.`,
+      `🛍️ *Shop on WhatsApp — ${merchant.name}*\nOrder from ${merchant.name} without leaving the chat. Pick your items, choose delivery, and pay securely — zero fake screenshots.\n\n👉 *Shop Now (Interactive Store):*\n${shopUrl}\n\n${lines}\n\nOr reply *1–${Math.max(1, Math.min(8, products.length))}* right here, or text e.g. _"I want 2 ${sampleName} to Lekki"_.`,
       'text',
       { listMenu }
     );
@@ -603,18 +620,19 @@ export async function processBuyerChatMessage(params: {
     return { conversationId, botPaused: false, messagesAdded: added, activeOrder: latestOrder || null };
   }
 
-  // 9. Product Matching (Smart Status Order Links by SKU + Dynamic Catalog Names + English/Pidgin/Local Aliases)
+  // 9. Product Matching (Smart Status Order Links by SKU + Dynamic Catalog Names & Words + English/Pidgin/Local Aliases)
   const matchedItems: OrderItem[] = [];
   const matchedProductIds = new Set<number>();
 
-  // 9a. Direct SKU match (e.g., from YoSell Status Studio Smart Order Link: "YoSell Order ZURI-HD-01")
+  // 9a. Direct SKU or full product name match (works for EVERY real merchant's custom products!)
   for (const product of products) {
     if (matchedProductIds.has(product.id)) continue;
     const skuLower = product.sku.toLowerCase();
     const nameLower = product.name.toLowerCase();
     if (lower.includes(skuLower) || (nameLower.length >= 4 && lower.includes(nameLower))) {
       matchedProductIds.add(product.id);
-      const qty = extractQuantityBeforeKeyword(text, lower.includes(skuLower) ? product.sku : product.name);
+      const qtyKw = lower.includes(skuLower) ? product.sku : product.name;
+      const qty = extractQuantityBeforeKeyword(text, qtyKw);
       const variant = pickVariant(text, product.variants_json);
       matchedItems.push({
         productId: product.id,
@@ -648,6 +666,37 @@ export async function processBuyerChatMessage(params: {
     });
   }
 
+  // 9b. Dynamic keyword fallback for custom merchant catalogs (e.g., "tote", "ankara", "iphone")
+  if (matchedItems.length === 0) {
+    const STOP_TOKENS = new Set([
+      'with', 'from', 'pack', 'size', 'free', 'best', 'item', 'black', 'white', 'olive',
+      'green', 'blue', 'grey', 'gray', 'sand', 'cream', 'zuri', 'classic', 'premium',
+      'signature', 'obsidian', 'edition', 'combo', 'original', 'super', 'luxury',
+    ]);
+    for (const product of products) {
+      if (matchedProductIds.has(product.id)) continue;
+      const tokens = product.name
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length >= 4 && !STOP_TOKENS.has(t));
+      const hit = tokens.find((tok) => new RegExp(`\\b${tok}s?\\b`, 'i').test(lower));
+      if (hit) {
+        matchedProductIds.add(product.id);
+        const qty = extractQuantityBeforeKeyword(text, hit);
+        const variant = pickVariant(text, product.variants_json);
+        matchedItems.push({
+          productId: product.id,
+          sku: product.sku,
+          name: product.name,
+          variant,
+          quantity: qty,
+          unitPriceNgn: product.price_ngn,
+          lineTotalNgn: product.price_ngn * qty,
+        });
+      }
+    }
+  }
+
   if (matchedItems.length > 0) {
     const isPriceOnlyQuery =
       /(how much|price|cost|wetin be the price)/.test(lower) &&
@@ -677,6 +726,7 @@ export async function processBuyerChatMessage(params: {
 
     const zone = detectDeliveryZone(text, branches);
     const created = await createOrderForConversation({
+      merchantId: targetMerchantId,
       conversationId,
       customer,
       matchedItems,
@@ -728,7 +778,7 @@ export async function processBuyerChatMessage(params: {
   // Fallback with helpful WhatsApp buttons
   await replyWithOutbox(
     'bot',
-    `I hear you! Tap *Browse Catalog* to pick items inside WhatsApp, or tell me what you want + your area — e.g. "Abeg I want 2 black joggers XL to Lekki".`,
+    `Welcome to *${merchant.name}*! Tap our interactive store to browse & check out:\n👉 ${shopUrl}\n\nOr reply *Menu* to see items right here.`,
     'text',
     {
       buttons: [

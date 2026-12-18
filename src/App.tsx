@@ -11,6 +11,7 @@ import { LiveDemoPage } from './pages/LiveDemoPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { StorefrontPage } from './pages/StorefrontPage';
 import { ReceiptPage } from './pages/ReceiptPage';
+import { WhatsAppShopPage } from './pages/WhatsAppShopPage';
 
 export function App() {
   return (
@@ -27,6 +28,8 @@ export function App() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/demo" element={<LiveDemoPage />} />
           <Route path="/store/:slug" element={<StorefrontPage />} />
+          <Route path="/shop" element={<WhatsAppShopPage />} />
+          <Route path="/shop/:slug" element={<WhatsAppShopPage />} />
           <Route path="/receipt/:code" element={<ReceiptPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
