@@ -845,9 +845,9 @@ export function DashboardPage() {
               </div>
 
               {/* Bottom 2-Column Activity Panels (Curve Website Activity + Endpoint Activity Layout) */}
-              <div className="grid gap-5 lg:grid-cols-2">
+              <div className="grid gap-5 lg:grid-cols-2 min-w-0">
                 {/* Left: Recent Orders Activity */}
-                <div className="rounded-2xl border border-black/[0.07] bg-white p-5 shadow-xs">
+                <div className="min-w-0 overflow-hidden rounded-2xl border border-black/[0.07] bg-white p-4 sm:p-5 shadow-xs">
                   <div className="flex items-center justify-between mb-4">
                     <div>
                       <h3 className="font-heading text-sm font-extrabold text-[#0A0A0A]">Order activity</h3>
@@ -894,7 +894,7 @@ export function DashboardPage() {
                 </div>
 
                 {/* Right: Branch & Settlement Health */}
-                <div className="rounded-2xl border border-black/[0.07] bg-white p-5 shadow-xs">
+                <div className="min-w-0 overflow-hidden rounded-2xl border border-black/[0.07] bg-white p-4 sm:p-5 shadow-xs">
                   <div className="flex items-center justify-between mb-4">
                     <div>
                       <h3 className="font-heading text-sm font-extrabold text-[#0A0A0A]">Branch &amp; stock activity</h3>
@@ -944,7 +944,7 @@ export function DashboardPage() {
               </div>
 
               {/* 7-Day Settlement Revenue Bar Chart */}
-              <div className="rounded-2xl border border-black/[0.07] bg-white p-5 shadow-xs">
+              <div className="min-w-0 overflow-hidden rounded-2xl border border-black/[0.07] bg-white p-4 sm:p-5 shadow-xs">
                 <h2 className="font-heading text-sm font-extrabold text-[#0A0A0A]">
                   7-Day Verified Settlement Revenue (₦)
                 </h2>
