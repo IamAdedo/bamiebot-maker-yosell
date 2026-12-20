@@ -414,7 +414,7 @@ export function DashboardPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-heading text-lg font-bold text-gray-900">
-                  {merchant?.name || 'Zuri Streetwear & Tech'}
+                  {merchant?.name || 'Your Store'}
                 </h1>
                 {merchant?.plan && (
                   <span className="hidden rounded-full bg-blue-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1D4ED8] sm:inline-flex">
@@ -455,7 +455,7 @@ export function DashboardPage() {
               Refresh
             </button>
             <Link
-              to="/demo"
+              to="/shop"
               className="hidden rounded-full bg-[#2563EB] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1D4ED8] sm:inline-flex"
             >
               Test Buyer Flow
@@ -740,30 +740,10 @@ export function DashboardPage() {
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
                       <div className="flex flex-wrap items-center gap-2">
                         {o.status === 'AWAITING_PAYMENT' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleSimulatePayment(o.id, 'valid')}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
-                            >
-                              <ShieldCheck className="h-3.5 w-3.5" />
-                              Simulate Valid Transfer
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleSimulatePayment(o.id, 'underpaid')}
-                              className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800"
-                            >
-                              Test Underpay
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleSimulatePayment(o.id, 'fake_signature')}
-                              className="rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700"
-                            >
-                              Test Fake Alert
-                            </button>
-                          </>
+                          <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            Awaiting Verified Bank Webhook ({o.payment_provider.toUpperCase()})
+                          </span>
                         )}
 
                         {o.status === 'PAID' && (

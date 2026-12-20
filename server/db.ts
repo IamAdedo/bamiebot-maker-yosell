@@ -46,7 +46,9 @@ export function getDb(): DatabaseSync {
   dbInstance.exec('PRAGMA journal_mode = WAL;');
   dbInstance.exec('PRAGMA foreign_keys = ON;');
   initSchema(dbInstance);
-  seedIfEmpty(dbInstance);
+  if (process.env.YOSELL_DB_PATH === ':memory:' || process.env.YOSELL_SEED_DEMO === '1') {
+    seedIfEmpty(dbInstance);
+  }
   ensurePlatformAccountsAndBackfill(dbInstance);
   return dbInstance;
 }

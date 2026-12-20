@@ -153,26 +153,6 @@ export function LoginPage() {
               </button>
             </form>
 
-            {/* Quick-fill sample merchant account */}
-            <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/60 p-3.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8]">
-                Sample Merchant Account
-              </p>
-              <div className="mt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('merchant@zurilagos.com');
-                    setPassword('Merchant123!');
-                  }}
-                  className="w-full rounded-xl border border-blue-200 bg-white px-3 py-2 text-left text-xs transition hover:border-[#2563EB]"
-                >
-                  <span className="block font-bold text-slate-900">Zuri Streetwear & Tech (Merchant)</span>
-                  <span className="font-mono text-[10px] text-slate-500">merchant@zurilagos.com</span>
-                </button>
-              </div>
-            </div>
-
             <p className="mt-6 text-center text-sm text-slate-600">
               New to YoSell?{' '}
               <Link to="/signup" className="font-bold text-[#2563EB] hover:underline">

@@ -128,8 +128,10 @@ export async function createVirtualPaymentAccount(params: {
   amountNgn: number;
   customerName: string;
   customerPhone: string;
+  merchantSlug?: string;
 }): Promise<VirtualAccountResult> {
-  const accountName = `YOSELL/ZURI-${params.orderCode.replace('-', '')}`;
+  const slugTag = (params.merchantSlug || 'STORE').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 10) || 'STORE';
+  const accountName = `YOSELL/${slugTag}-${params.orderCode.replace('-', '')}`;
 
   // Optional live Monnify Reserved Account creation when real keys are configured
   const monnifyKey = (process.env.MONNIFY_API_KEY || '').trim();
@@ -143,7 +145,7 @@ export async function createVirtualPaymentAccount(params: {
     monnifyContract
   ) {
     try {
-      const base = process.env.MONNIFY_BASE_URL || 'https://sandbox.monnify.com';
+      const base = process.env.MONNIFY_BASE_URL || 'https://api.monnify.com';
       const authHeader = Buffer.from(`${monnifyKey}:${monnifySecret}`).toString('base64');
       const loginRes = await fetch(`${base}/api/v1/auth/login`, {
         method: 'POST',
@@ -215,6 +217,17 @@ export async function createVirtualPaymentAccount(params: {
     } catch {
       // Graceful fallback
     }
+  }
+
+  // Fail closed in strict production unless sandbox accounts are explicitly enabled
+  const isStrictProd =
+    process.env.NODE_ENV === 'production' &&
+    process.env.YOSELL_DB_PATH !== ':memory:' &&
+    process.env.YOSELL_ALLOW_SANDBOX_ACCOUNTS !== '1';
+  if (isStrictProd && !checkoutUrl) {
+    throw new Error(
+      `Live ${params.provider.toUpperCase()} credentials are required in production to issue real virtual payment accounts.`
+    );
   }
 
   const bank = params.provider === 'paystack' ? 'Wema Bank' : 'Moniepoint MFB';

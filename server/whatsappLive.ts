@@ -29,50 +29,47 @@ export interface LiveWhatsAppState {
   outboundCount: number;
 }
 
-const AUTH_DIR = path.join(process.cwd(), 'data', 'baileys_auth');
-const BINDING_FILE = path.join(AUTH_DIR, 'merchant_binding.json');
-
-function loadBoundMerchantId(): number | null {
-  try {
-    if (fs.existsSync(BINDING_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(BINDING_FILE, 'utf8')) as { merchantId?: number };
-      if (typeof raw.merchantId === 'number' && raw.merchantId > 0) return raw.merchantId;
-    }
-  } catch {
-    // ignore
-  }
-  return null;
+interface MerchantSession {
+  merchantId: number;
+  sock: WASocket | null;
+  manualDisconnect: boolean;
+  reconnectTimer: NodeJS.Timeout | null;
+  phoneToJid: Map<string, string>;
+  state: LiveWhatsAppState;
 }
 
-function saveBoundMerchantId(merchantId: number | null): void {
-  try {
-    fs.mkdirSync(AUTH_DIR, { recursive: true });
-    if (merchantId === null) {
-      if (fs.existsSync(BINDING_FILE)) fs.unlinkSync(BINDING_FILE);
-    } else {
-      fs.writeFileSync(BINDING_FILE, JSON.stringify({ merchantId }), 'utf8');
-    }
-  } catch {
-    // ignore
-  }
+const AUTH_ROOT = path.join(process.cwd(), 'data', 'baileys_auth');
+const sessions = new Map<number, MerchantSession>();
+
+function authDirFor(merchantId: number): string {
+  return path.join(AUTH_ROOT, `merchant_${merchantId}`);
 }
 
-let sock: WASocket | null = null;
-let manualDisconnect = false;
-let reconnectTimer: NodeJS.Timeout | null = null;
-const phoneToJid = new Map<string, string>();
-
-const state: LiveWhatsAppState = {
-  status: 'disconnected',
-  qrCodeDataUrl: null,
-  pairingCode: null,
-  connectedPhone: null,
-  connectedName: null,
-  merchantId: loadBoundMerchantId(),
-  lastError: null,
-  inboundCount: 0,
-  outboundCount: 0,
-};
+function getOrCreateSession(merchantId: number): MerchantSession {
+  let s = sessions.get(merchantId);
+  if (!s) {
+    s = {
+      merchantId,
+      sock: null,
+      manualDisconnect: false,
+      reconnectTimer: null,
+      phoneToJid: new Map<string, string>(),
+      state: {
+        status: 'disconnected',
+        qrCodeDataUrl: null,
+        pairingCode: null,
+        connectedPhone: null,
+        connectedName: null,
+        merchantId,
+        lastError: null,
+        inboundCount: 0,
+        outboundCount: 0,
+      },
+    };
+    sessions.set(merchantId, s);
+  }
+  return s;
+}
 
 function cleanDigits(phone: string): string {
   const digits = phone.replace(/^whatsapp:/i, '').replace(/[^\d]/g, '');
@@ -82,55 +79,73 @@ function cleanDigits(phone: string): string {
   return digits;
 }
 
-export function getLiveWhatsAppState(): LiveWhatsAppState {
-  return { ...state };
+export function getLiveWhatsAppState(merchantId = 1): LiveWhatsAppState {
+  return { ...getOrCreateSession(merchantId).state };
 }
 
-export function isLiveBaileysConnected(): boolean {
-  return state.status === 'connected' && sock !== null;
+export function isLiveBaileysConnected(merchantId?: number): boolean {
+  if (typeof merchantId === 'number') {
+    const s = sessions.get(merchantId);
+    return Boolean(s && s.state.status === 'connected' && s.sock !== null);
+  }
+  for (const s of sessions.values()) {
+    if (s.state.status === 'connected' && s.sock !== null) return true;
+  }
+  return false;
 }
 
-export function hasSavedWhatsAppSession(): boolean {
-  return fs.existsSync(path.join(AUTH_DIR, 'creds.json'));
+export function hasSavedWhatsAppSession(merchantId = 1): boolean {
+  return fs.existsSync(path.join(authDirFor(merchantId), 'creds.json'));
 }
 
-function clearAuthFolder(): void {
+export function listSavedMerchantSessions(): number[] {
+  if (!fs.existsSync(AUTH_ROOT)) return [];
+  const ids: number[] = [];
+  for (const entry of fs.readdirSync(AUTH_ROOT)) {
+    const m = entry.match(/^merchant_(\d+)$/);
+    if (m && fs.existsSync(path.join(AUTH_ROOT, entry, 'creds.json'))) {
+      ids.push(Number(m[1]));
+    }
+  }
+  return ids;
+}
+
+function clearAuthFolder(merchantId: number): void {
   try {
-    fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+    fs.rmSync(authDirFor(merchantId), { recursive: true, force: true });
   } catch {
     // Ignore cleanup errors
   }
 }
 
-export async function disconnectLiveWhatsApp(clearAuth = true): Promise<LiveWhatsAppState> {
-  manualDisconnect = true;
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
+export async function disconnectLiveWhatsApp(clearAuth = true, merchantId = 1): Promise<LiveWhatsAppState> {
+  const sess = getOrCreateSession(merchantId);
+  sess.manualDisconnect = true;
+  if (sess.reconnectTimer) {
+    clearTimeout(sess.reconnectTimer);
+    sess.reconnectTimer = null;
   }
-  if (sock) {
+  if (sess.sock) {
     try {
-      if (clearAuth && state.status === 'connected') {
-        await sock.logout().catch(() => {});
+      if (clearAuth && sess.state.status === 'connected') {
+        await sess.sock.logout().catch(() => {});
       }
-      sock.end(undefined);
+      sess.sock.end(undefined);
     } catch {
       // Ignore socket close error
     }
-    sock = null;
+    sess.sock = null;
   }
   if (clearAuth) {
-    clearAuthFolder();
+    clearAuthFolder(merchantId);
   }
-  state.status = 'disconnected';
-  state.qrCodeDataUrl = null;
-  state.pairingCode = null;
-  state.connectedPhone = null;
-  state.connectedName = null;
-  state.merchantId = null;
-  saveBoundMerchantId(null);
-  state.lastError = null;
-  return getLiveWhatsAppState();
+  sess.state.status = 'disconnected';
+  sess.state.qrCodeDataUrl = null;
+  sess.state.pairingCode = null;
+  sess.state.connectedPhone = null;
+  sess.state.connectedName = null;
+  sess.state.lastError = null;
+  return { ...sess.state };
 }
 
 export async function connectLiveWhatsApp(options?: {
@@ -138,137 +153,136 @@ export async function connectLiveWhatsApp(options?: {
   forceReconnect?: boolean;
   merchantId?: number;
 }): Promise<LiveWhatsAppState> {
-  if (typeof options?.merchantId === 'number' && options.merchantId > 0) {
-    state.merchantId = options.merchantId;
-    saveBoundMerchantId(options.merchantId);
-  }
+  const merchantId = options?.merchantId && options.merchantId > 0 ? options.merchantId : 1;
+  const sess = getOrCreateSession(merchantId);
+
   if (process.env.YOSELL_DB_PATH === ':memory:') {
-    return getLiveWhatsAppState();
+    return { ...sess.state };
   }
 
-  if (!options?.forceReconnect && sock && (state.status === 'connected' || state.status === 'connecting')) {
+  if (!options?.forceReconnect && sess.sock && (sess.state.status === 'connected' || sess.state.status === 'connecting')) {
     if (!options?.pairingPhone) {
-      return getLiveWhatsAppState();
+      return { ...sess.state };
     }
   }
 
-  manualDisconnect = false;
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
+  sess.manualDisconnect = false;
+  if (sess.reconnectTimer) {
+    clearTimeout(sess.reconnectTimer);
+    sess.reconnectTimer = null;
   }
 
-  if (sock) {
+  if (sess.sock) {
     try {
-      sock.end(undefined);
+      sess.sock.end(undefined);
     } catch {
       // ignore
     }
-    sock = null;
+    sess.sock = null;
   }
 
   const pairingPhoneDigits = options?.pairingPhone ? cleanDigits(options.pairingPhone) : '';
-  if (pairingPhoneDigits && state.status !== 'connected') {
-    clearAuthFolder();
+  if (pairingPhoneDigits && sess.state.status !== 'connected') {
+    clearAuthFolder(merchantId);
   }
 
-  fs.mkdirSync(AUTH_DIR, { recursive: true });
-  state.status = 'connecting';
-  state.lastError = null;
-  state.qrCodeDataUrl = null;
-  state.pairingCode = null;
+  const dir = authDirFor(merchantId);
+  fs.mkdirSync(dir, { recursive: true });
+  sess.state.status = 'connecting';
+  sess.state.lastError = null;
+  sess.state.qrCodeDataUrl = null;
+  sess.state.pairingCode = null;
 
-  const { state: authState, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  const { state: authState, saveCreds } = await useMultiFileAuthState(dir);
   const { version } = await fetchLatestBaileysVersion();
 
   const currentSock = makeWASocket({
     version,
     auth: authState,
-    logger: pino({ level: 'silent' }),
+    logger: pino({ level: 'warn' }),
     printQRInTerminal: false,
     browser: Browsers.ubuntu('Chrome'),
   });
-  sock = currentSock;
+  sess.sock = currentSock;
 
   let pairingRequested = false;
 
   currentSock.ev.on('creds.update', saveCreds);
 
   currentSock.ev.on('connection.update', async (update) => {
-    if (sock !== currentSock) return;
+    if (sess.sock !== currentSock) return;
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
       if (pairingPhoneDigits && !currentSock.authState.creds.registered && !pairingRequested) {
         pairingRequested = true;
         setTimeout(async () => {
-          if (sock !== currentSock) return;
+          if (sess.sock !== currentSock) return;
           try {
             const rawCode = await currentSock.requestPairingCode(pairingPhoneDigits);
-            state.pairingCode =
+            sess.state.pairingCode =
               rawCode.length === 8 ? `${rawCode.slice(0, 4)}-${rawCode.slice(4)}` : rawCode;
-            state.status = 'pairing_ready';
+            sess.state.status = 'pairing_ready';
           } catch (err) {
-            state.lastError = `Pairing code error: ${(err as Error).message}`;
+            sess.state.lastError = `Pairing code error: ${(err as Error).message}`;
           }
         }, 1000);
       }
 
       try {
-        state.qrCodeDataUrl = await QRCode.toDataURL(qr, {
+        sess.state.qrCodeDataUrl = await QRCode.toDataURL(qr, {
           width: 320,
           margin: 1,
           color: { dark: '#0B1220', light: '#FFFFFF' },
         });
-        if (state.status !== 'pairing_ready') {
-          state.status = 'qr_ready';
+        if (sess.state.status !== 'pairing_ready') {
+          sess.state.status = 'qr_ready';
         }
       } catch (err) {
-        state.lastError = (err as Error).message;
+        sess.state.lastError = (err as Error).message;
       }
     }
 
     if (connection === 'open') {
       const rawId = currentSock.user?.id || '';
       const cleanId = rawId.split(':')[0]?.split('@')[0] || null;
-      state.status = 'connected';
-      state.connectedPhone = cleanId ? `+${cleanId}` : null;
-      state.connectedName = currentSock.user?.name || 'WhatsApp Business';
-      state.qrCodeDataUrl = null;
-      state.pairingCode = null;
-      state.lastError = null;
+      sess.state.status = 'connected';
+      sess.state.connectedPhone = cleanId ? `+${cleanId}` : null;
+      sess.state.connectedName = currentSock.user?.name || 'WhatsApp Business';
+      sess.state.qrCodeDataUrl = null;
+      sess.state.pairingCode = null;
+      sess.state.lastError = null;
     } else if (connection === 'close') {
       const statusCode = (lastDisconnect?.error as { output?: { statusCode?: number } })?.output?.statusCode;
-      if (manualDisconnect || statusCode === DisconnectReason.loggedOut) {
+      if (sess.manualDisconnect || statusCode === DisconnectReason.loggedOut) {
         if (statusCode === DisconnectReason.loggedOut) {
-          clearAuthFolder();
-          state.lastError = 'WhatsApp session logged out from phone. Re-scan QR or enter pairing code.';
+          clearAuthFolder(merchantId);
+          sess.state.lastError = 'WhatsApp session logged out from phone. Re-scan QR or enter pairing code.';
         }
-        sock = null;
-        state.status = 'disconnected';
-        state.qrCodeDataUrl = null;
-        state.pairingCode = null;
-        state.connectedPhone = null;
-        state.connectedName = null;
+        sess.sock = null;
+        sess.state.status = 'disconnected';
+        sess.state.qrCodeDataUrl = null;
+        sess.state.pairingCode = null;
+        sess.state.connectedPhone = null;
+        sess.state.connectedName = null;
       } else {
-        // CRITICAL FIX: clear dead socket reference so reconnectTimer doesn't deadlock on `if (sock && status === 'connecting')`!
-        sock = null;
-        state.status = 'connecting';
-        state.qrCodeDataUrl = null;
-        state.pairingCode = null;
-        state.lastError =
+        sess.sock = null;
+        sess.state.status = 'connecting';
+        sess.state.qrCodeDataUrl = null;
+        sess.state.pairingCode = null;
+        sess.state.lastError =
           statusCode === DisconnectReason.restartRequired
             ? 'Pairing accepted! Finishing WhatsApp connection…'
             : 'Reconnecting to WhatsApp…';
-        reconnectTimer = setTimeout(() => {
-          void connectLiveWhatsApp({ forceReconnect: true });
+        sess.reconnectTimer = setTimeout(() => {
+          void connectLiveWhatsApp({ forceReconnect: true, merchantId });
         }, statusCode === DisconnectReason.restartRequired ? 800 : 2500);
       }
     }
   });
 
   currentSock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify' || sock !== currentSock) return;
+    if (type !== 'notify' || sess.sock !== currentSock) return;
 
     const { processBuyerChatMessage } = await import('./orderParser.ts');
 
@@ -283,7 +297,7 @@ export async function connectLiveWhatsApp(options?: {
       const phoneSource = altJid.includes('@s.whatsapp.net') ? altJid : remoteJid;
       const buyerPhone = cleanDigits(phoneSource.split('@')[0] || '');
       if (buyerPhone) {
-        phoneToJid.set(buyerPhone, remoteJid);
+        sess.phoneToJid.set(buyerPhone, remoteJid);
       }
 
       const content = msg.message;
@@ -301,11 +315,11 @@ export async function connectLiveWhatsApp(options?: {
 
       if (!finalText) continue;
 
-      state.inboundCount += 1;
+      sess.state.inboundCount += 1;
 
       try {
         await processBuyerChatMessage({
-          merchantId: state.merchantId ?? undefined,
+          merchantId,
           buyerPhone: buyerPhone || remoteJid,
           buyerName: msg.pushName || 'WhatsApp Buyer',
           channel: 'whatsapp',
@@ -313,42 +327,60 @@ export async function connectLiveWhatsApp(options?: {
           messageKind: isImage ? 'image' : 'text',
         });
       } catch (err) {
-        state.lastError = `Inbound handler error: ${(err as Error).message}`;
+        sess.state.lastError = `Inbound handler error: ${(err as Error).message}`;
       }
     }
   });
 
-  return getLiveWhatsAppState();
+  return { ...sess.state };
 }
 
-function resolveTargetJid(toPhone: string): string {
+function findConnectedSession(merchantId?: number): MerchantSession | null {
+  if (typeof merchantId === 'number') {
+    const s = sessions.get(merchantId);
+    if (s && s.state.status === 'connected' && s.sock) return s;
+  }
+  for (const s of sessions.values()) {
+    if (s.state.status === 'connected' && s.sock) return s;
+  }
+  return null;
+}
+
+function resolveTargetJid(sess: MerchantSession, toPhone: string): string {
   const digits = cleanDigits(toPhone);
-  return phoneToJid.get(digits) || `${digits}@s.whatsapp.net`;
+  return sess.phoneToJid.get(digits) || `${digits}@s.whatsapp.net`;
 }
 
-export async function sendLiveBaileysMessage(toPhone: string, text: string): Promise<string | null> {
-  if (!isLiveBaileysConnected() || !sock) {
+export async function sendLiveBaileysMessage(
+  toPhone: string,
+  text: string,
+  merchantId?: number
+): Promise<string | null> {
+  const sess = findConnectedSession(merchantId);
+  if (!sess || !sess.sock) {
     throw new Error('WhatsApp Live Bridge is not connected.');
   }
-  const jid = resolveTargetJid(toPhone);
-  const res = await sock.sendMessage(jid, { text });
-  state.outboundCount += 1;
+  const jid = resolveTargetJid(sess, toPhone);
+  const res = await sess.sock.sendMessage(jid, { text });
+  sess.state.outboundCount += 1;
   return res?.key?.id || `wa_${Date.now()}`;
 }
 
 export async function sendLiveBaileysImage(
   toPhone: string,
   pngBuffer: Buffer,
-  caption: string
+  caption: string,
+  merchantId?: number
 ): Promise<string | null> {
-  if (!isLiveBaileysConnected() || !sock) {
+  const sess = findConnectedSession(merchantId);
+  if (!sess || !sess.sock) {
     throw new Error('WhatsApp Live Bridge is not connected.');
   }
-  const jid = resolveTargetJid(toPhone);
-  const res = await sock.sendMessage(jid, {
+  const jid = resolveTargetJid(sess, toPhone);
+  const res = await sess.sock.sendMessage(jid, {
     image: pngBuffer,
     caption,
   });
-  state.outboundCount += 1;
+  sess.state.outboundCount += 1;
   return res?.key?.id || `wa_img_${Date.now()}`;
 }

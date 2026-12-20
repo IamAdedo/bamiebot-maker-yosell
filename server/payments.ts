@@ -343,3 +343,35 @@ export async function processPaymentWebhook(input: WebhookInput): Promise<Webhoo
     order: updated,
   };
 }
+
+export function expireStaleUnpaidOrders(maxAgeMinutes = 15): number {
+  const db = getDb();
+  const cutoffIso = new Date(Date.now() - maxAgeMinutes * 60_000).toISOString();
+  const stale = db
+    .prepare("SELECT id, items_json FROM orders WHERE status = 'AWAITING_PAYMENT' AND created_at < ?")
+    .all(cutoffIso) as Array<{ id: number; items_json: string }>;
+  if (stale.length === 0) return 0;
+
+  db.exec('BEGIN');
+  try {
+    for (const row of stale) {
+      db.prepare("UPDATE orders SET status = 'CANCELLED' WHERE id = ? AND status = 'AWAITING_PAYMENT'").run(row.id);
+      try {
+        const items = JSON.parse(row.items_json) as OrderItem[];
+        for (const item of items) {
+          db.prepare('UPDATE products SET reserved_stock = MAX(0, reserved_stock - ?) WHERE id = ?').run(
+            item.quantity,
+            item.productId
+          );
+        }
+      } catch {
+        // ignore malformed json
+      }
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return stale.length;
+}

@@ -67,12 +67,50 @@ function getOrderWithCustomer(idOrCode: string | number): Order | undefined {
 
 export function createApp() {
   const app = express();
-  getDb(); // Ensure schema + seed exist at startup
+  getDb(); // Ensure schema exists at startup
 
+  const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+  const rateLimit = (maxPerMin: number): express.RequestHandler => (req, res, next) => {
+    if (process.env.YOSELL_DB_PATH === ':memory:') {
+      next();
+      return;
+    }
+    const key = `${req.path}:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+    const now = Date.now();
+    const bucket = rateBuckets.get(key);
+    if (!bucket || now > bucket.resetAt) {
+      rateBuckets.set(key, { count: 1, resetAt: now + 60_000 });
+      next();
+      return;
+    }
+    if (bucket.count >= maxPerMin) {
+      res.status(429).json({ error: 'Too many requests. Please wait a minute and try again.' });
+      return;
+    }
+    bucket.count += 1;
+    next();
+  };
+
+  const requireProdAuth: express.RequestHandler = (req, res, next) => {
+    if (process.env.YOSELL_DB_PATH === ':memory:') {
+      next();
+      return;
+    }
+    requireAuth(req, res, next);
+  };
+
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
   app.use(cors());
   app.use(express.urlencoded({ extended: false }));
   app.use(
     express.json({
+      limit: '1mb',
       verify: (req, _res, buf) => {
         (req as express.Request).rawBody = buf.toString('utf8');
       },
@@ -81,7 +119,7 @@ export function createApp() {
   app.use(attachAuthUser);
 
   // 0. Authentication, Onboarding, Pricing & Public Directory
-  app.post('/api/auth/signup', async (req, res) => {
+  app.post('/api/auth/signup', rateLimit(15), async (req, res) => {
     const db = getDb();
     const {
       email,
@@ -187,7 +225,7 @@ export function createApp() {
     res.status(201).json({ token, user: sanitizeUser(user), merchant, supabaseSync });
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', rateLimit(20), (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
     if (!email || !password) {
@@ -523,7 +561,7 @@ export function createApp() {
   });
 
   // 2. Dashboard KPIs & analytics (multi-tenant scoped via resolveMerchantId)
-  app.get('/api/dashboard', (req, res) => {
+  app.get('/api/dashboard', requireProdAuth, (req, res) => {
     const db = getDb();
     const merchantId = resolveMerchantId(req);
     const merchant = getMerchantById(merchantId);
@@ -642,7 +680,7 @@ export function createApp() {
     res.json({ products });
   });
 
-  app.post('/api/products', (req, res) => {
+  app.post('/api/products', requireProdAuth, (req, res) => {
     const db = getDb();
     const merchantId = resolveMerchantId(req);
     const {
@@ -689,9 +727,12 @@ export function createApp() {
     res.status(201).json({ product });
   });
 
-  app.patch('/api/products/:id', (req, res) => {
+  app.patch('/api/products/:id', requireProdAuth, (req, res) => {
     const db = getDb();
-    const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as Product | undefined;
+    const merchantId = resolveMerchantId(req);
+    const existing = db
+      .prepare('SELECT * FROM products WHERE id = ? AND merchant_id = ?')
+      .get(Number(req.params.id), merchantId) as Product | undefined;
     if (!existing) {
       res.status(404).json({ error: 'Product not found' });
       return;
@@ -728,9 +769,13 @@ export function createApp() {
     res.json({ product: updated });
   });
 
-  app.delete('/api/products/:id', (req, res) => {
+  app.delete('/api/products/:id', requireProdAuth, (req, res) => {
     const db = getDb();
-    db.prepare('UPDATE products SET active = 0 WHERE id = ?').run(Number(req.params.id));
+    const merchantId = resolveMerchantId(req);
+    db.prepare('UPDATE products SET active = 0 WHERE id = ? AND merchant_id = ?').run(
+      Number(req.params.id),
+      merchantId
+    );
     res.json({ ok: true });
   });
 
@@ -887,8 +932,12 @@ export function createApp() {
     res.status(201).json({ order });
   });
 
-  // 6. Sandbox / Test Webhook Payment Trigger
+  // 6. Test-Only Webhook Payment Trigger (strictly disabled in production!)
   app.post('/api/orders/:id/simulate-payment', async (req, res) => {
+    if (process.env.YOSELL_DB_PATH !== ':memory:' && process.env.NODE_ENV !== 'test') {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
     const order = getOrderWithCustomer(req.params.id);
     if (!order) {
       res.status(404).json({ error: 'Order not found' });
@@ -1162,7 +1211,7 @@ export function createApp() {
     res.json({ merchant, products, branches });
   });
 
-  app.post('/api/shop/checkout', async (req, res) => {
+  app.post('/api/shop/checkout', rateLimit(25), async (req, res) => {
     const db = getDb();
     const { storeSlug, customerName, customerPhone, items, branchName, deliveryAddress } = req.body || {};
     if (!storeSlug || !Array.isArray(items) || items.length === 0) {
@@ -1185,11 +1234,17 @@ export function createApp() {
         delivery_fee_ngn: 0,
       };
 
+    const stockCol = getStockColumnForBranch(chosenBranch.name);
     const orderItems: OrderItem[] = [];
     for (const raw of items) {
       const prod = products.find((p) => p.id === Number(raw.productId));
       if (!prod) continue;
       const qty = Math.max(1, Math.min(20, Number(raw.quantity) || 1));
+      const available = Math.max(0, prod.stock_lekki + prod.stock_ikeja + prod.stock_abuja - prod.reserved_stock);
+      if (available < qty && prod[stockCol] < qty) {
+        res.status(409).json({ error: `Insufficient stock for ${prod.name} (${available} available).` });
+        return;
+      }
       const variant = String(raw.variant || 'Standard').slice(0, 80);
       orderItems.push({
         productId: prod.id,
@@ -1243,41 +1298,50 @@ export function createApp() {
       amountNgn: totalNgn,
       customerName: customer.name,
       customerPhone: customer.phone,
+      merchantSlug: merchant.slug,
     });
 
-    const oRes = db
-      .prepare(`
-        INSERT INTO orders (
-          order_code, merchant_id, customer_id, conversation_id, branch_name,
-          delivery_address, delivery_zone, items_json, subtotal_ngn, delivery_fee_ngn,
-          total_ngn, status, virtual_bank, virtual_account_number, virtual_account_name,
-          payment_provider, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AWAITING_PAYMENT', ?, ?, ?, ?, ?)
-      `)
-      .run(
-        orderCode,
-        merchant.id,
-        customer.id,
-        conv.id,
-        chosenBranch.name,
-        String(deliveryAddress || chosenBranch.city || 'Store Pickup').slice(0, 600),
-        chosenBranch.city || chosenBranch.name,
-        JSON.stringify(orderItems),
-        subtotalNgn,
-        deliveryFeeNgn,
-        totalNgn,
-        virtualAcct.bank,
-        virtualAcct.accountNumber,
-        virtualAcct.accountName,
-        merchant.settlement_provider,
-        now
-      );
-
-    for (const item of orderItems) {
-      db.prepare('UPDATE products SET reserved_stock = reserved_stock + ? WHERE id = ?').run(item.quantity, item.productId);
+    db.exec('BEGIN');
+    let orderId: number;
+    try {
+      const oRes = db
+        .prepare(`
+          INSERT INTO orders (
+            order_code, merchant_id, customer_id, conversation_id, branch_name,
+            delivery_address, delivery_zone, items_json, subtotal_ngn, delivery_fee_ngn,
+            total_ngn, status, virtual_bank, virtual_account_number, virtual_account_name,
+            payment_provider, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AWAITING_PAYMENT', ?, ?, ?, ?, ?)
+        `)
+        .run(
+          orderCode,
+          merchant.id,
+          customer.id,
+          conv.id,
+          chosenBranch.name,
+          String(deliveryAddress || chosenBranch.city || 'Store Pickup').slice(0, 600),
+          chosenBranch.city || chosenBranch.name,
+          JSON.stringify(orderItems),
+          subtotalNgn,
+          deliveryFeeNgn,
+          totalNgn,
+          virtualAcct.bank,
+          virtualAcct.accountNumber,
+          virtualAcct.accountName,
+          merchant.settlement_provider,
+          now
+        );
+      orderId = Number(oRes.lastInsertRowid);
+      for (const item of orderItems) {
+        db.prepare('UPDATE products SET reserved_stock = reserved_stock + ? WHERE id = ?').run(item.quantity, item.productId);
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
     }
 
-    const order = queryOne<Order>('SELECT * FROM orders WHERE id = ?', Number(oRes.lastInsertRowid))!;
+    const order = queryOne<Order>('SELECT * FROM orders WHERE id = ?', orderId)!;
     const itemLines = orderItems.map((i) => `${i.quantity} × ${i.name} (${i.variant}) — NGN ${i.lineTotalNgn.toLocaleString('en-NG')}`).join('\n');
     const waText = `✅ *Order ${order.order_code} confirmed — ${merchant.name}*\n${itemLines}\nDelivery (${order.branch_name}): NGN ${order.delivery_fee_ngn.toLocaleString('en-NG')}\n💰 *Total due: NGN ${order.total_ngn.toLocaleString('en-NG')}*\n\nTransfer directly to:\n${order.virtual_bank}\n*${order.virtual_account_number}*\n${order.virtual_account_name}\n\n_We verify every payment automatically — no screenshots needed. Your QR receipt & Delivery PIN land here the moment it's confirmed._`;
 
@@ -1462,7 +1526,7 @@ export function createApp() {
     const botReplies = result.messagesAdded.filter((m) => m.sender !== 'buyer');
     const replyText =
       botReplies.map((m) => m.body).join('\n\n') ||
-      'Welcome to Zuri Streetwear & Tech on YoSell! Reply "Show menu" to browse.';
+      'Welcome to YoSell on WhatsApp! Reply "Menu" to browse available items.';
 
     res.status(200).type('text/xml').send(buildTwimlXml(replyText));
   });
@@ -1483,23 +1547,25 @@ export function createApp() {
     res.status(200).json({ ok: true, outbox });
   });
 
-  app.get('/api/whatsapp/live/status', (_req, res) => {
-    res.json(getLiveWhatsAppState());
+  app.get('/api/whatsapp/live/status', (req, res) => {
+    const merchantId = resolveMerchantId(req);
+    res.json(getLiveWhatsAppState(merchantId));
   });
 
-  app.post('/api/whatsapp/live/connect', async (req, res) => {
+  app.post('/api/whatsapp/live/connect', requireProdAuth, async (req, res) => {
     try {
       const merchantId = resolveMerchantId(req);
       const pairingPhone = req.body?.pairingPhone ? String(req.body.pairingPhone) : undefined;
       const status = await connectLiveWhatsApp({ pairingPhone, merchantId });
       res.json(status);
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message, ...getLiveWhatsAppState() });
+      res.status(500).json({ error: (err as Error).message, ...getLiveWhatsAppState(resolveMerchantId(req)) });
     }
   });
 
-  app.post('/api/whatsapp/live/disconnect', async (_req, res) => {
-    const status = await disconnectLiveWhatsApp(true);
+  app.post('/api/whatsapp/live/disconnect', requireProdAuth, async (req, res) => {
+    const merchantId = resolveMerchantId(req);
+    const status = await disconnectLiveWhatsApp(true, merchantId);
     res.json(status);
   });
 
@@ -1525,7 +1591,7 @@ export function createApp() {
     res.json({ merchant, branches });
   });
 
-  app.patch('/api/settings', (req, res) => {
+  app.patch('/api/settings', requireProdAuth, (req, res) => {
     const db = getDb();
     const merchantId = resolveMerchantId(req);
     const current = queryOne<Merchant>('SELECT * FROM merchants WHERE id = ?', merchantId)!;

@@ -7,11 +7,11 @@ import { OnboardingPage } from './pages/OnboardingPage';
 import { StoresDirectoryPage } from './pages/StoresDirectoryPage';
 import { PricingPage } from './pages/PricingPage';
 import { AdminPage } from './pages/AdminPage';
-import { LiveDemoPage } from './pages/LiveDemoPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { StorefrontPage } from './pages/StorefrontPage';
 import { ReceiptPage } from './pages/ReceiptPage';
 import { WhatsAppShopPage } from './pages/WhatsAppShopPage';
+import { LegalPage } from './pages/LegalPage';
 
 export function App() {
   return (
@@ -26,11 +26,13 @@ export function App() {
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/demo" element={<LiveDemoPage />} />
+          <Route path="/demo" element={<Navigate to="/shop" replace />} />
           <Route path="/store/:slug" element={<StorefrontPage />} />
           <Route path="/shop" element={<WhatsAppShopPage />} />
           <Route path="/shop/:slug" element={<WhatsAppShopPage />} />
           <Route path="/receipt/:code" element={<ReceiptPage />} />
+          <Route path="/terms" element={<LegalPage type="terms" />} />
+          <Route path="/privacy" element={<LegalPage type="privacy" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

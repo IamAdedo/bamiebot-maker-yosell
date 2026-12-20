@@ -603,12 +603,14 @@ export function LandingPage() {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-5 text-xs font-semibold text-gray-600">
+            <Link to="/shop" className="hover:text-[#2563EB]">Shop on WhatsApp</Link>
             <Link to="/stores" className="hover:text-[#2563EB]">Stores Directory</Link>
             <Link to="/pricing" className="hover:text-[#2563EB]">Pricing</Link>
             <Link to="/login" className="hover:text-[#2563EB]">Sign In</Link>
             <Link to="/signup" className="hover:text-[#2563EB]">Get Started</Link>
-            <Link to="/receipt/YS-8401" className="hover:text-[#2563EB]">Verify Receipt</Link>
-            <Link to="/demo" className="text-gray-400 hover:text-[#2563EB]">Sandbox Demo</Link>
+            <Link to="/terms" className="hover:text-[#2563EB]">Terms</Link>
+            <Link to="/privacy" className="hover:text-[#2563EB]">Privacy</Link>
+            <a href="mailto:support@yosell.bamietech.com.ng" className="hover:text-[#2563EB]">Support</a>
           </div>
         </div>
       </footer>
