@@ -10,10 +10,16 @@ import {
   CartesianGrid,
 } from 'recharts';
 import {
+  Activity,
   AlertTriangle,
+  ArrowRight,
+  ArrowUp,
+  Bell,
   Bot,
   CheckCircle2,
+  ChevronRight,
   ExternalLink,
+  Globe,
   Inbox,
   KeyRound,
   LayoutDashboard,
@@ -281,117 +287,202 @@ export function DashboardPage() {
 
   const selectedConv = conversations.find((c) => c.id === selectedConvId);
 
-  const navItems: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
+  const workspaceNav: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard; dot?: boolean }> = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'orders', label: 'Orders & Dispatch', icon: ShoppingBag },
-    { id: 'inbox', label: 'Inbox & Takeover', icon: Inbox },
+    { id: 'inbox', label: 'Inbox & Takeover', icon: Inbox, dot: conversations.length > 0 },
     { id: 'catalog', label: 'Catalog & Branches', icon: Package },
     { id: 'status', label: 'Status Studio', icon: Sparkles },
-    { id: 'security', label: 'Security & Settings', icon: Settings },
+  ];
+  const manageNav: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard; dot?: boolean }> = [
+    { id: 'security', label: 'WhatsApp & Settings', icon: Settings, dot: liveWa?.status === 'connected' },
   ];
 
+  const revValues = (dashboard?.revenueSeries || []).map((r) => r.verifiedNgn);
+  const maxRev = Math.max(1, ...revValues);
+  const conversionGauge = Math.min(100, Math.max(0, Math.round(dashboard?.kpis.conversionRate || 0)));
+
   return (
-    <div className="flex min-h-screen bg-[#fcfcfc] text-[#16232e]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-gray-200/80 bg-white lg:flex">
-        <div className="flex h-16 items-center border-b border-gray-200/80 px-5">
-          <Link to="/">
-            <YoSellMark />
-          </Link>
-        </div>
-
-        <div className="flex-1 space-y-1 p-4">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold transition ${
-                  active
-                    ? 'bg-[#2563EB] text-white shadow-sm'
-                    : 'text-gray-600 hover:bg-gray-100 hover:text-[#111827]'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="space-y-2 border-t border-gray-200/80 p-4">
-          {merchant && (
-            <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-3 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-bold uppercase tracking-wider text-[#1D4ED8]">
-                  {merchant.plan || 'starter'} Plan
-                </span>
-                <Link to="/pricing" className="font-semibold text-[#2563EB] hover:underline">
-                  Compare
-                </Link>
-              </div>
-              {user && (
-                <select
-                  value={merchant.plan || 'starter'}
-                  onChange={async (e) => {
-                    const nextPlan = e.target.value as PlanId;
-                    await api.upgradePlan(nextPlan);
-                    await refreshAuth();
-                    await loadAll();
-                    notify(`Switched plan to ${nextPlan.toUpperCase()}`);
-                  }}
-                  className="mt-2 w-full rounded-lg border border-blue-200 bg-white px-2 py-1 font-mono text-[11px] capitalize text-slate-800"
-                >
-                  <option value="starter">Starter (₦0/mo · 1.0%)</option>
-                  <option value="growth">Growth (₦12.5k · 0.5%)</option>
-                  <option value="scale">Scale (₦35k · 0.25%)</option>
-                </select>
-              )}
+    <div className="flex min-h-screen bg-[#F4F6F5] text-[#0F172A] overflow-x-clip">
+      {/* Desktop Obsidian Sidebar (Curve-inspired, sticky full-height) */}
+      <aside className="hidden lg:flex sticky top-0 h-screen w-[252px] shrink-0 flex-col justify-between bg-[#0A0A0A] text-white border-r border-white/10 overflow-y-auto">
+        <div className="p-4 space-y-5">
+          {/* Brand Lockup */}
+          <Link to="/" className="flex items-center gap-2.5 px-2 pt-1 group">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#C4F135] text-[#0A0A0A] font-black text-base shadow-sm">
+              Y
             </div>
-          )}
-          {user?.role === 'super_admin' && (
-            <Link
-              to="/admin"
-              className="flex items-center justify-center gap-2 rounded-full bg-[#0b1220] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800"
-            >
-              <ShieldCheck className="h-4 w-4 text-[#60A5FA]" />
-              Founder Admin Panel
-            </Link>
-          )}
-          <Link
-            to={`/store/${merchant?.slug || 'zuri-lagos'}`}
-            className="flex items-center justify-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100"
-          >
-            <Store className="h-4 w-4" />
-            View Public Storefront
+            <span className="font-heading text-xl font-extrabold tracking-tight text-white">
+              yosell<span className="text-[#C4F135]">.</span>
+            </span>
           </Link>
-          {user ? (
-            <div className="flex gap-1.5">
+
+          {/* Workspace / Store Pill */}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#141414] px-3 py-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <Globe className="h-4 w-4 text-[#C4F135] shrink-0" />
+              <span className="truncate text-xs font-semibold text-white/90">
+                {merchant?.name || 'Your Store'}
+              </span>
+            </div>
+            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#C4F135] shrink-0">
+              {merchant?.plan || 'starter'}
+            </span>
+          </div>
+
+          {/* WORKSPACE Section */}
+          <div>
+            <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-500">
+              Workspace
+            </p>
+            <nav className="space-y-1">
+              {workspaceNav.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-semibold transition ${
+                      active
+                        ? 'bg-[#C4F135] text-[#0A0A0A] font-bold shadow-[0_6px_20px_-4px_rgba(196,241,53,0.45)]'
+                        : 'text-neutral-300 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#0A0A0A]' : 'text-neutral-400'}`} />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.dot && !active && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#C4F135]" />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* MANAGE Section */}
+          <div>
+            <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-500">
+              Manage
+            </p>
+            <nav className="space-y-1">
+              {manageNav.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-semibold transition ${
+                      active
+                        ? 'bg-[#C4F135] text-[#0A0A0A] font-bold'
+                        : 'text-neutral-300 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#0A0A0A]' : 'text-neutral-400'}`} />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.dot && !active && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#C4F135]" />
+                    )}
+                  </button>
+                );
+              })}
+              {user?.role === 'super_admin' && (
+                <Link
+                  to="/admin"
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-neutral-300 hover:bg-white/[0.06] hover:text-white transition"
+                >
+                  <ShieldCheck className="h-4 w-4 text-[#C4F135]" />
+                  Founder Admin
+                </Link>
+              )}
+              {merchant && user && (
+                <div className="px-2 pt-2">
+                  <select
+                    value={merchant.plan || 'starter'}
+                    onChange={async (e) => {
+                      const nextPlan = e.target.value as PlanId;
+                      await api.upgradePlan(nextPlan);
+                      await refreshAuth();
+                      await loadAll();
+                      notify(`Switched plan to ${nextPlan.toUpperCase()}`);
+                    }}
+                    className="w-full rounded-xl border border-white/10 bg-[#141414] px-2.5 py-2 font-mono text-[11px] text-neutral-200 focus:border-[#C4F135] focus:outline-none"
+                  >
+                    <option value="starter">Starter (₦0/mo · 1.0%)</option>
+                    <option value="growth">Growth (₦12.5k · 0.5%)</option>
+                    <option value="scale">Scale (₦35k · 0.25%)</option>
+                  </select>
+                </div>
+              )}
+            </nav>
+          </div>
+
+          {/* RESOURCES Section */}
+          <div>
+            <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-500">
+              Resources
+            </p>
+            <div className="space-y-1">
+              <Link
+                to={`/shop/${merchant?.slug || ''}`}
+                className="flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-semibold text-neutral-300 hover:bg-white/[0.06] hover:text-white transition"
+              >
+                <span className="flex items-center gap-3">
+                  <Store className="h-4 w-4 text-neutral-400" />
+                  WhatsApp Shop
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-neutral-500" />
+              </Link>
               <Link
                 to="/onboarding"
-                className="flex-1 rounded-full border border-gray-200 px-3 py-1.5 text-center text-[11px] font-semibold text-gray-600 hover:bg-gray-50"
+                className="flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-semibold text-neutral-300 hover:bg-white/[0.06] hover:text-white transition"
               >
-                Setup Wizard
+                <span className="flex items-center gap-3">
+                  <Sparkles className="h-4 w-4 text-neutral-400" />
+                  Setup Wizard
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-neutral-500" />
               </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Profile Bar */}
+        <div className="border-t border-white/10 p-4">
+          {user ? (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#C4F135] to-emerald-500 text-xs font-black text-[#0A0A0A] shrink-0">
+                  {(user.full_name || user.email || 'M').slice(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-white">{user.full_name || 'Merchant'}</p>
+                  <p className="truncate text-[10px] text-neutral-400">Account owner</p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={async () => {
                   await logout();
                   navigate('/');
                 }}
-                className="inline-flex items-center justify-center gap-1 rounded-full border border-red-200 px-3 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-50"
+                className="rounded-lg p-2 text-neutral-400 hover:bg-white/10 hover:text-rose-400 transition"
+                title="Sign out"
               >
-                <LogOut className="h-3 w-3" />
-                Exit
+                <LogOut className="h-4 w-4" />
               </button>
             </div>
           ) : (
             <Link
               to="/login"
-              className="flex items-center justify-center gap-2 rounded-full bg-[#2563EB] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
+              className="flex w-full items-center justify-center rounded-xl bg-[#C4F135] py-2.5 text-xs font-extrabold text-[#0A0A0A] hover:opacity-95"
             >
               Sign In / Switch Store
             </Link>
@@ -399,94 +490,114 @@ export function DashboardPage() {
         </div>
       </aside>
 
-      {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileMenu((v) => !v)}
-              className="rounded-lg border border-gray-200 p-2 lg:hidden"
-              aria-label="Open navigation"
-            >
-              {mobileMenu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-heading text-lg font-bold text-gray-900">
-                  {merchant?.name || 'Your Store'}
-                </h1>
-                {merchant?.plan && (
-                  <span className="hidden rounded-full bg-blue-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1D4ED8] sm:inline-flex">
-                    {merchant.plan}
-                  </span>
-                )}
+      {/* Mobile Slide-Over Obsidian Drawer */}
+      {mobileMenu && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs" onClick={() => setMobileMenu(false)} />
+          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col justify-between bg-[#0A0A0A] text-white p-4 shadow-2xl overflow-y-auto">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <span className="font-heading text-xl font-extrabold text-white">
+                  yosell<span className="text-[#C4F135]">.</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenu(false)}
+                  className="rounded-lg p-1.5 text-neutral-400 hover:bg-white/10"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <p className="text-xs text-gray-500">
-                Direct settlement: {merchant?.bank_name} · {merchant?.account_number}
-                {typeof dashboard?.kpis.netRevenueNgn === 'number' && (
-                  <span className="ml-2 font-mono font-semibold text-[#2563EB]">
-                    · Net Payout: ₦{dashboard.kpis.netRevenueNgn.toLocaleString('en-NG')}
-                  </span>
-                )}
-              </p>
+              <div className="space-y-1">
+                {[...workspaceNav, ...manageNav].map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setTab(item.id);
+                        setMobileMenu(false);
+                      }}
+                      className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                        active ? 'bg-[#C4F135] text-[#0A0A0A] font-bold' : 'text-neutral-300 hover:bg-white/10'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="border-t border-white/10 pt-3 space-y-2">
+              <Link
+                to={`/shop/${merchant?.slug || ''}`}
+                onClick={() => setMobileMenu(false)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2 text-xs font-bold text-white"
+              >
+                <Store className="h-3.5 w-3.5 text-[#C4F135]" /> Open WhatsApp Shop
+              </Link>
+              {user && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logout();
+                    navigate('/');
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-500/15 py-2 text-xs font-bold text-rose-300"
+                >
+                  <LogOut className="h-3.5 w-3.5" /> Sign Out
+                </button>
+              )}
             </div>
           </div>
+        </div>
+      )}
 
+      {/* Main Content Shell */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Compact Mobile Top Bar (Desktop stays pure Curve minimal canvas!) */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-black/5 bg-white/95 backdrop-blur-md px-4 lg:hidden">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenu(true)}
+              className="rounded-xl bg-[#0A0A0A] p-2 text-[#C4F135]"
+              aria-label="Open navigation"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <span className="truncate font-heading text-sm font-extrabold text-[#0A0A0A]">
+              {merchant?.name || 'YoSell'}
+            </span>
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setTab('security')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+              className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold ${
                 liveWa?.status === 'connected'
-                  ? 'bg-[#2563EB]/15 text-[#1D4ED8] ring-1 ring-[#2563EB]/40'
-                  : 'border border-gray-200 bg-white text-gray-800 hover:border-[#2563EB]'
+                  ? 'bg-[#C4F135] text-[#0A0A0A]'
+                  : 'bg-[#0A0A0A] text-white'
               }`}
             >
-              <Link2 className="h-3.5 w-3.5" />
-              {liveWa?.status === 'connected' ? `WA Live (${liveWa.connectedPhone || 'On'})` : 'Connect WhatsApp'}
+              {liveWa?.status === 'connected' ? 'WA Live' : 'Link WA'}
             </button>
             <button
               type="button"
               onClick={() => loadAll()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+              className="rounded-xl border border-black/10 bg-white p-1.5 text-slate-700"
+              aria-label="Refresh"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Refresh
+              <RefreshCw className="h-4 w-4" />
             </button>
-            <Link
-              to="/shop"
-              className="hidden rounded-full bg-[#2563EB] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1D4ED8] sm:inline-flex"
-            >
-              Test Buyer Flow
-            </Link>
           </div>
         </header>
 
-        {mobileMenu && (
-          <div className="border-b border-gray-200 bg-white p-3 lg:hidden">
-            <div className="flex flex-wrap gap-1.5">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setTab(item.id);
-                    setMobileMenu(false);
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                    tab === item.id ? 'bg-[#0B0F17] text-white' : 'bg-gray-100 text-gray-700'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
         {toast && (
-          <div className="mx-4 mt-4 flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-900 sm:mx-6">
+          <div className="mx-4 mt-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950 sm:mx-6">
             <span>{toast}</span>
             <button type="button" onClick={() => setToast(null)} className="text-xs font-bold">
               Dismiss
@@ -494,185 +605,359 @@ export function DashboardPage() {
           </div>
         )}
 
-        <main className="flex-1 p-4 pb-24 sm:p-6 lg:pb-6">
-          {/* OVERVIEW TAB */}
+        <main className="flex-1 p-4 pb-24 sm:p-6 lg:p-7 lg:pb-10 space-y-6">
+          {/* OVERVIEW TAB — Curve Obsidian-Lime Aesthetic */}
           {tab === 'overview' && dashboard && (
             <div className="space-y-6">
-              {/* Real WhatsApp E2E Quick Connection Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#2563EB]/35 bg-[#2563EB]/[0.07] p-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0b1220] text-[#2563EB]">
-                    <QrCode className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="font-heading text-sm font-bold text-[#111827]">
-                      {liveWa?.status === 'connected'
-                        ? `Real WhatsApp Connected (${liveWa.connectedPhone || liveWa.connectedName})`
-                        : 'Link Your Real WhatsApp Phone (Zero API Keys Needed)'}
+              {/* Top Hero Banner Card (Exact Curve Dark Glowing Banner + Circular Gauge + Lime Bell) */}
+              <div className="relative overflow-hidden rounded-2xl bg-[#080909] p-6 sm:p-8 text-white shadow-xl border border-black/10">
+                {/* Ambient Vertical Equalizer Glow */}
+                <div
+                  className="pointer-events-none absolute inset-0 opacity-65"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 82% 55%, rgba(234,88,12,0.52) 0%, rgba(132,204,22,0.22) 32%, rgba(8,9,9,0) 68%), repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 2px, transparent 2px, transparent 7px)',
+                  }}
+                />
+                <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-2.5 max-w-xl">
+                    <div className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-300">
+                      <Globe className="h-3.5 w-3.5 text-[#C4F135]" />
+                      <span>Workspace overview · {merchant?.name || 'YoSell Store'}</span>
+                    </div>
+                    <h1 className="font-heading text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+                      Your workspace, at a glance.
+                    </h1>
+                    <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                      Follow your WhatsApp orders, bank-verified settlements, and real-time branch stock across{' '}
+                      {merchant?.bank_name || 'your bank'} ({merchant?.account_number || 'Direct Settlement'}).
                     </p>
-                    <p className="text-xs text-gray-600">
-                      {liveWa?.status === 'connected'
-                        ? `Live E2E active · Inbound: ${liveWa.inboundCount} · Outbound: ${liveWa.outboundCount}`
-                        : 'Scan 1 QR code or enter an 8-digit pairing code to run YoSell live on your real WhatsApp number.'}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => (liveWa?.status === 'connected' ? setTab('security') : handleConnectLiveWa(false))}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#C4F135] px-4 py-2 text-xs font-extrabold text-[#0A0A0A] hover:opacity-95 transition"
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        {liveWa?.status === 'connected'
+                          ? `WhatsApp Live (${liveWa.connectedPhone || 'Connected'})`
+                          : 'Link Real WhatsApp QR'}
+                      </button>
+                      <Link
+                        to={`/shop/${merchant?.slug || ''}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/15 transition"
+                      >
+                        Open WhatsApp Shop <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
                   </div>
+
+                  {/* Right Circular Gauge + Lime Notification Bell */}
+                  <div className="flex items-center justify-between sm:justify-end gap-5 shrink-0">
+                    <div className="relative flex flex-col items-center">
+                      <span className="text-[11px] font-semibold text-neutral-300 mb-1">Conversion %</span>
+                      <div className="relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-full border border-dashed border-white/25 bg-black/35">
+                        <div className="text-center">
+                          <div className="font-mono text-3xl sm:text-4xl font-black tracking-tight text-white">
+                            {conversionGauge}%
+                          </div>
+                          <div className="text-[10px] font-bold text-[#C4F135]">Verified</div>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => loadAll()}
+                      className="self-start flex h-10 w-10 items-center justify-center rounded-xl bg-[#C4F135] text-[#0A0A0A] shadow-lg hover:opacity-90 transition"
+                      title="Refresh live workspace"
+                    >
+                      <Bell className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Performance Section Header */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <h2 className="font-heading text-base font-extrabold text-[#0A0A0A]">Performance</h2>
+                  <span className="rounded-full bg-black/5 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-600">
+                    Live verified data
+                  </span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => (liveWa?.status === 'connected' ? setTab('security') : handleConnectLiveWa(false))}
-                  className="rounded-full bg-[#2563EB] px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+                  onClick={() => loadAll()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
                 >
-                  {liveWa?.status === 'connected' ? 'Manage Connection' : 'Link Real WhatsApp QR'}
+                  <RefreshCw className="h-3.5 w-3.5" /> 7 days
                 </button>
               </div>
 
+              {/* 4 Curve-Style Bracketed KPI Cards */}
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    Verified Revenue (Settled)
-                  </p>
-                  <p className="mt-2 font-mono text-2xl font-extrabold text-blue-700">
-                    {formatNaira(dashboard.kpis.verifiedRevenueNgn)}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">
-                    {dashboard.kpis.conversionRate}% chat-to-paid conversion
-                  </p>
-                </div>
+                {/* Card 1: Verified Revenue + Mini Bar Chart */}
+                <div className="relative rounded-2xl border border-black/[0.07] bg-gradient-to-b from-[#ECFDF3] via-white to-white p-5 shadow-xs">
+                  <span className="pointer-events-none absolute top-0 left-0 h-3 w-3 border-t-2 border-l-2 border-neutral-400/70 rounded-tl-md" />
+                  <span className="pointer-events-none absolute top-0 right-0 h-3 w-3 border-t-2 border-r-2 border-neutral-400/70 rounded-tr-md" />
+                  <span className="pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b-2 border-l-2 border-neutral-400/70 rounded-bl-md" />
+                  <span className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-neutral-400/70 rounded-br-md" />
 
-                <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    Awaiting Bank Transfer
-                  </p>
-                  <p className="mt-2 font-mono text-2xl font-extrabold text-amber-600">
-                    {formatNaira(dashboard.kpis.pendingValueNgn)}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">
-                    Held on 15-min stock lock
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    Fake Alerts Blocked
-                  </p>
-                  <p className="mt-2 font-mono text-2xl font-extrabold text-red-600">
-                    {dashboard.kpis.fakeAlertsBlocked}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">
-                    HMAC-SHA512 + underpayment traps
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    PIN-Confirmed Deliveries
-                  </p>
-                  <p className="mt-2 font-mono text-2xl font-extrabold text-gray-900">
-                    {dashboard.kpis.deliveredCount} / {dashboard.kpis.totalOrders}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">Zero disputed handovers</p>
-                </div>
-              </div>
-
-              <div className="grid gap-6 lg:grid-cols-3">
-                <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm lg:col-span-2">
-                  <h2 className="font-heading text-base font-bold text-gray-900">
-                    7-Day Verified Settlement Revenue (₦)
-                  </h2>
-                  <div className="mt-4 h-64">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={dashboard.revenueSeries}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
-                        <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#6B7280' }} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} axisLine={false} tickLine={false} />
-                        <Tooltip formatter={(val: number) => formatNaira(val)} />
-                        <Bar dataKey="verifiedNgn" fill="#2563EB" radius={[8, 8, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white">
+                        <CheckCircle2 className="h-4 w-4" />
+                      </span>
+                      <span className="text-xs font-bold text-neutral-800">Verified Revenue</span>
+                    </div>
+                    <span className="rounded-md bg-emerald-700 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+                      {dashboard.kpis.conversionRate}%
+                    </span>
+                  </div>
+                  <div className="mt-4 flex items-end justify-between">
+                    <div>
+                      <p className="font-mono text-2xl font-black text-[#0A0A0A] tabular-nums">
+                        {formatNaira(dashboard.kpis.verifiedRevenueNgn)}
+                      </p>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">Bank webhook settled</p>
+                    </div>
+                    <ArrowUp className="h-4 w-4 text-emerald-700" />
+                  </div>
+                  <div className="mt-4 flex items-end gap-1 h-10">
+                    {(revValues.length > 0 ? revValues : [12, 24, 18, 30, 22, 35, 28]).map((v, idx, arr) => (
+                      <div
+                        key={idx}
+                        className={`flex-1 rounded-t-sm ${idx === arr.length - 1 ? 'bg-amber-400' : 'bg-emerald-600/35'}`}
+                        style={{ height: `${Math.max(18, Math.round((v / maxRev) * 100))}%` }}
+                      />
+                    ))}
                   </div>
                 </div>
 
-                <div className="space-y-4">
-                  <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                    <h2 className="font-heading text-base font-bold text-gray-900">Branch Revenue</h2>
-                    <div className="mt-3 space-y-3">
-                      {dashboard.branchBreakdown.map((b) => (
-                        <div key={b.branch} className="flex items-center justify-between text-sm">
-                          <div>
-                            <p className="font-semibold text-gray-900">{b.branch}</p>
-                            <p className="text-xs text-gray-500">{b.orders} verified orders</p>
+                {/* Card 2: Awaiting Transfer + Blue Bar Strips */}
+                <div className="relative rounded-2xl border border-black/[0.07] bg-gradient-to-b from-[#EFF6FF] via-white to-white p-5 shadow-xs">
+                  <span className="pointer-events-none absolute top-0 left-0 h-3 w-3 border-t-2 border-l-2 border-neutral-400/70 rounded-tl-md" />
+                  <span className="pointer-events-none absolute top-0 right-0 h-3 w-3 border-t-2 border-r-2 border-neutral-400/70 rounded-tr-md" />
+                  <span className="pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b-2 border-l-2 border-neutral-400/70 rounded-bl-md" />
+                  <span className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-neutral-400/70 rounded-br-md" />
+
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-white">
+                        <ShoppingBag className="h-4 w-4" />
+                      </span>
+                      <span className="text-xs font-bold text-neutral-800">Pending Transfers</span>
+                    </div>
+                    <span className="rounded-md bg-emerald-700 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+                      15m lock
+                    </span>
+                  </div>
+                  <div className="mt-4 flex items-end justify-between">
+                    <div>
+                      <p className="font-mono text-2xl font-black text-[#0A0A0A] tabular-nums">
+                        {formatNaira(dashboard.kpis.pendingValueNgn)}
+                      </p>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">Awaiting virtual bank alert</p>
+                    </div>
+                    <ArrowUp className="h-4 w-4 text-blue-600" />
+                  </div>
+                  <div className="mt-4 flex items-center gap-1 h-10">
+                    {Array.from({ length: 18 }).map((_, i) => (
+                      <div key={i} className="h-6 flex-1 rounded-xs bg-blue-600/80" />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Card 3: Fake Alerts Blocked + Orange Sparkline */}
+                <div className="relative rounded-2xl border border-black/[0.07] bg-gradient-to-b from-[#FFF7ED] via-white to-white p-5 shadow-xs">
+                  <span className="pointer-events-none absolute top-0 left-0 h-3 w-3 border-t-2 border-l-2 border-neutral-400/70 rounded-tl-md" />
+                  <span className="pointer-events-none absolute top-0 right-0 h-3 w-3 border-t-2 border-r-2 border-neutral-400/70 rounded-tr-md" />
+                  <span className="pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b-2 border-l-2 border-neutral-400/70 rounded-bl-md" />
+                  <span className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-neutral-400/70 rounded-br-md" />
+
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-600 text-white">
+                        <ShieldAlert className="h-4 w-4" />
+                      </span>
+                      <span className="text-xs font-bold text-neutral-800">Fake Alerts Blocked</span>
+                    </div>
+                    <span className="rounded-md bg-emerald-700 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+                      HMAC
+                    </span>
+                  </div>
+                  <div className="mt-4 flex items-end justify-between">
+                    <div>
+                      <p className="font-mono text-2xl font-black text-[#0A0A0A] tabular-nums">
+                        {dashboard.kpis.fakeAlertsBlocked}
+                      </p>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">Screenshot Shield active</p>
+                    </div>
+                    <ArrowUp className="h-4 w-4 text-orange-600" />
+                  </div>
+                  <svg viewBox="0 0 180 40" className="mt-4 h-10 w-full">
+                    <polyline
+                      fill="none"
+                      stroke="#EA580C"
+                      strokeWidth="2.2"
+                      points="0,30 20,26 38,34 56,14 78,24 98,18 118,26 138,12 158,28 180,10"
+                    />
+                  </svg>
+                </div>
+
+                {/* Card 4: PIN-Confirmed Deliveries + Activity Pulse Grid */}
+                <div className="relative rounded-2xl border border-black/[0.07] bg-gradient-to-b from-[#ECFDF5] via-white to-white p-5 shadow-xs">
+                  <span className="pointer-events-none absolute top-0 left-0 h-3 w-3 border-t-2 border-l-2 border-neutral-400/70 rounded-tl-md" />
+                  <span className="pointer-events-none absolute top-0 right-0 h-3 w-3 border-t-2 border-r-2 border-neutral-400/70 rounded-tr-md" />
+                  <span className="pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b-2 border-l-2 border-neutral-400/70 rounded-bl-md" />
+                  <span className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-neutral-400/70 rounded-br-md" />
+
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 text-white">
+                        <Activity className="h-4 w-4" />
+                      </span>
+                      <span className="text-xs font-bold text-neutral-800">PIN Deliveries</span>
+                    </div>
+                    <span className="rounded-md bg-emerald-700 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+                      {dashboard.kpis.deliveredCount}/{dashboard.kpis.totalOrders}
+                    </span>
+                  </div>
+                  <div className="mt-4 grid grid-cols-10 gap-1">
+                    {Array.from({ length: 30 }).map((_, idx) => {
+                      const level = (idx * 7 + dashboard.kpis.totalOrders) % 4;
+                      const cls =
+                        level === 3
+                          ? 'bg-emerald-700'
+                          : level === 2
+                          ? 'bg-emerald-500'
+                          : level === 1
+                          ? 'bg-emerald-200'
+                          : 'bg-neutral-200/80';
+                      return <div key={idx} className={`h-2.5 rounded-[2px] ${cls}`} />;
+                    })}
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[10px] text-neutral-500">
+                    <span>Zero disputed handovers</span>
+                    <span className="font-mono font-bold text-emerald-700">100% PIN</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom 2-Column Activity Panels (Curve Website Activity + Endpoint Activity Layout) */}
+              <div className="grid gap-5 lg:grid-cols-2">
+                {/* Left: Recent Orders Activity */}
+                <div className="rounded-2xl border border-black/[0.07] bg-white p-5 shadow-xs">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="font-heading text-sm font-extrabold text-[#0A0A0A]">Order activity</h3>
+                      <p className="text-xs text-neutral-500">Most recent WhatsApp &amp; shop orders.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTab('orders')}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-neutral-800 hover:text-black"
+                    >
+                      View all <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {dashboard.recentOrders.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-neutral-200 p-6 text-center text-xs text-neutral-500">
+                      No orders yet. Share your WhatsApp Shop link to receive your first verified order.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-neutral-100">
+                      {dashboard.recentOrders.slice(0, 5).map((o) => (
+                        <Link
+                          key={o.id}
+                          to={`/receipt/${o.order_code}`}
+                          className="flex items-center justify-between gap-2 py-3 hover:bg-neutral-50/80 rounded-lg px-2 -mx-2 transition"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-neutral-900">
+                              {o.order_code} · {o.customer_name || 'Buyer'}
+                            </p>
+                            <p className="truncate text-[11px] text-neutral-500">{o.branch_name}</p>
                           </div>
-                          <span className="font-mono font-bold text-gray-900">
+                          <div className="flex items-center gap-3 shrink-0">
+                            <StatusBadge status={o.status} />
+                            <span className="font-mono text-xs font-bold text-neutral-900">
+                              {formatNaira(o.total_ngn)}
+                            </span>
+                            <ChevronRight className="h-3.5 w-3.5 text-neutral-400" />
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Right: Branch & Settlement Health */}
+                <div className="rounded-2xl border border-black/[0.07] bg-white p-5 shadow-xs">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="font-heading text-sm font-extrabold text-[#0A0A0A]">Branch &amp; stock activity</h3>
+                      <p className="text-xs text-neutral-500">Live branch revenue and low-stock monitors.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTab('catalog')}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-neutral-800 hover:text-black"
+                    >
+                      View all <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-neutral-100">
+                    {dashboard.branchBreakdown.map((b) => (
+                      <div key={b.branch} className="flex items-center justify-between gap-2 py-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-neutral-900">{b.branch}</p>
+                          <p className="text-[11px] text-neutral-500">{b.orders} verified order(s)</p>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                            ✓ Active
+                          </span>
+                          <span className="font-mono text-xs font-bold text-neutral-900">
                             {formatNaira(b.revenueNgn)}
                           </span>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
-                    <h2 className="flex items-center gap-1.5 font-heading text-sm font-bold text-amber-900">
-                      <AlertTriangle className="h-4 w-4 text-amber-600" />
-                      Low Branch Stock Alerts
-                    </h2>
-                    <div className="mt-2.5 space-y-1.5 text-xs text-amber-900">
-                      {dashboard.lowStockAlerts.map((a) => (
-                        <div key={a.id} className="flex justify-between">
-                          <span className="font-medium">{a.name}</span>
-                          <span className="font-mono">
-                            LKK:{a.stock_lekki} IKJ:{a.stock_ikeja} ABJ:{a.stock_abuja}
-                          </span>
+                      </div>
+                    ))}
+                    {dashboard.lowStockAlerts.slice(0, 3).map((a) => (
+                      <div key={a.id} className="flex items-center justify-between gap-2 py-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-neutral-900">{a.name}</p>
+                          <p className="font-mono text-[10px] text-neutral-500">
+                            LKK:{a.stock_lekki} · IKJ:{a.stock_ikeja} · ABJ:{a.stock_abuja}
+                          </p>
                         </div>
-                      ))}
-                    </div>
+                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 shrink-0">
+                          • Low stock
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              {/* Recent Orders */}
-              <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-heading text-base font-bold text-gray-900">Recent Orders</h2>
-                  <button
-                    type="button"
-                    onClick={() => setTab('orders')}
-                    className="text-xs font-semibold text-blue-700 hover:underline"
-                  >
-                    Manage all orders →
-                  </button>
-                </div>
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
-                        <th className="pb-2.5">Code</th>
-                        <th className="pb-2.5">Customer</th>
-                        <th className="pb-2.5">Branch</th>
-                        <th className="pb-2.5">Total</th>
-                        <th className="pb-2.5">Status</th>
-                        <th className="pb-2.5 text-right">Receipt</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {dashboard.recentOrders.map((o) => (
-                        <tr key={o.id}>
-                          <td className="py-3 font-mono font-bold">{o.order_code}</td>
-                          <td className="py-3">{o.customer_name || 'Buyer'}</td>
-                          <td className="py-3 text-gray-600">{o.branch_name}</td>
-                          <td className="py-3 font-mono font-semibold">{formatNaira(o.total_ngn)}</td>
-                          <td className="py-3"><StatusBadge status={o.status} /></td>
-                          <td className="py-3 text-right">
-                            <Link
-                              to={`/receipt/${o.order_code}`}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
-                            >
-                              Inspect <ExternalLink className="h-3 w-3" />
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {/* 7-Day Settlement Revenue Bar Chart */}
+              <div className="rounded-2xl border border-black/[0.07] bg-white p-5 shadow-xs">
+                <h2 className="font-heading text-sm font-extrabold text-[#0A0A0A]">
+                  7-Day Verified Settlement Revenue (₦)
+                </h2>
+                <div className="mt-4 h-56">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dashboard.revenueSeries}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
+                      <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#6B7280' }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} axisLine={false} tickLine={false} />
+                      <Tooltip formatter={(val: number) => formatNaira(val)} />
+                      <Bar dataKey="verifiedNgn" fill="#0A0A0A" radius={[8, 8, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
               </div>
             </div>
@@ -1342,9 +1627,9 @@ export function DashboardPage() {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-gray-200 bg-white/95 backdrop-blur-md lg:hidden">
-        {navItems.map((item) => {
+      {/* Mobile Obsidian Bottom Navigation Bar */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-white/10 bg-[#0A0A0A]/95 backdrop-blur-md lg:hidden">
+        {[...workspaceNav, ...manageNav].map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
           return (
@@ -1352,8 +1637,8 @@ export function DashboardPage() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-bold ${
-                active ? 'text-blue-700' : 'text-gray-500'
+              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-bold transition ${
+                active ? 'text-[#C4F135]' : 'text-neutral-400'
               }`}
             >
               <Icon className="h-4 w-4" />
