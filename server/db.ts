@@ -520,6 +520,7 @@ function ensurePlatformAccountsAndBackfill(db: DatabaseSync): void {
   const founderEmail = (process.env.YOSELL_ADMIN_EMAIL || 'bamiebot@gmail.com').trim().toLowerCase();
   const founderPassword = process.env.YOSELL_ADMIN_PASSWORD || 'Yosell22#2027';
 
+  const demoSeedEnabled = process.env.YOSELL_DB_PATH === ':memory:' || process.env.YOSELL_SEED_DEMO === '1';
   const userCount = db.prepare('SELECT COUNT(*) as cnt FROM users').get() as { cnt: number };
   if (userCount.cnt === 0) {
     const insertUser = db.prepare(`
@@ -534,14 +535,17 @@ function ensurePlatformAccountsAndBackfill(db: DatabaseSync): void {
       null,
       now
     );
-    insertUser.run(
-      'merchant@zurilagos.com',
-      hashSeedPassword('Merchant123!'),
-      'Zuri Store Manager',
-      'merchant',
-      1,
-      now
-    );
+    const hasMerchant1 = db.prepare('SELECT id FROM merchants WHERE id = 1').get();
+    if (demoSeedEnabled && hasMerchant1) {
+      insertUser.run(
+        'merchant@zurilagos.com',
+        hashSeedPassword('Merchant123!'),
+        'Zuri Store Manager',
+        'merchant',
+        1,
+        now
+      );
+    }
   } else {
     // Migrate legacy default admin@yosell.app account on existing DBs to the founder's credentials
     const legacyAdmin = db
@@ -557,9 +561,9 @@ function ensurePlatformAccountsAndBackfill(db: DatabaseSync): void {
     }
   }
 
-  // 2. Seed additional verified directory merchants if only the primary merchant exists
+  // 2. Seed additional sample directory merchants ONLY when demo seed is enabled (tests / dev)
   const merchCount = db.prepare('SELECT COUNT(*) as cnt FROM merchants').get() as { cnt: number };
-  if (merchCount.cnt < 2) {
+  if (demoSeedEnabled && merchCount.cnt < 2) {
     const extraMerchants = [
       {
         slug: 'lagos-gadget-hub',
