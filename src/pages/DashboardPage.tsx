@@ -309,23 +309,23 @@ export function DashboardPage() {
         <div className="p-4 space-y-5">
           {/* Brand Lockup */}
           <Link to="/" className="flex items-center gap-2.5 px-2 pt-1 group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#C4F135] text-[#0A0A0A] font-black text-base shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#2563EB] text-white font-black text-base shadow-sm">
               Y
             </div>
             <span className="font-heading text-xl font-extrabold tracking-tight text-white">
-              yosell<span className="text-[#C4F135]">.</span>
+              yosell<span className="text-[#3B82F6]">.</span>
             </span>
           </Link>
 
           {/* Workspace / Store Pill */}
           <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#141414] px-3 py-2.5">
             <div className="flex items-center gap-2 min-w-0">
-              <Globe className="h-4 w-4 text-[#C4F135] shrink-0" />
+              <Globe className="h-4 w-4 text-[#60A5FA] shrink-0" />
               <span className="truncate text-xs font-semibold text-white/90">
                 {merchant?.name || 'Your Store'}
               </span>
             </div>
-            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#C4F135] shrink-0">
+            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#60A5FA] shrink-0">
               {merchant?.plan || 'starter'}
             </span>
           </div>
@@ -346,16 +346,16 @@ export function DashboardPage() {
                     onClick={() => setTab(item.id)}
                     className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-semibold transition ${
                       active
-                        ? 'bg-[#C4F135] text-[#0A0A0A] font-bold shadow-[0_6px_20px_-4px_rgba(196,241,53,0.45)]'
+                        ? 'bg-[#2563EB] text-white font-bold shadow-[0_6px_20px_-4px_rgba(37,99,235,0.55)]'
                         : 'text-neutral-300 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
                     <span className="flex items-center gap-3 min-w-0">
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#0A0A0A]' : 'text-neutral-400'}`} />
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-neutral-400'}`} />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.dot && !active && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#C4F135]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#3B82F6]" />
                     )}
                   </button>
                 );
@@ -379,16 +379,16 @@ export function DashboardPage() {
                     onClick={() => setTab(item.id)}
                     className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-semibold transition ${
                       active
-                        ? 'bg-[#C4F135] text-[#0A0A0A] font-bold'
+                        ? 'bg-[#2563EB] text-white font-bold shadow-[0_6px_20px_-4px_rgba(37,99,235,0.55)]'
                         : 'text-neutral-300 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
                     <span className="flex items-center gap-3 min-w-0">
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#0A0A0A]' : 'text-neutral-400'}`} />
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-neutral-400'}`} />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.dot && !active && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#C4F135]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#3B82F6]" />
                     )}
                   </button>
                 );
@@ -398,7 +398,7 @@ export function DashboardPage() {
                   to="/admin"
                   className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-neutral-300 hover:bg-white/[0.06] hover:text-white transition"
                 >
-                  <ShieldCheck className="h-4 w-4 text-[#C4F135]" />
+                  <ShieldCheck className="h-4 w-4 text-[#60A5FA]" />
                   Founder Admin
                 </Link>
               )}
@@ -413,7 +413,7 @@ export function DashboardPage() {
                       await loadAll();
                       notify(`Switched plan to ${nextPlan.toUpperCase()}`);
                     }}
-                    className="w-full rounded-xl border border-white/10 bg-[#141414] px-2.5 py-2 font-mono text-[11px] text-neutral-200 focus:border-[#C4F135] focus:outline-none"
+                    className="w-full rounded-xl border border-white/10 bg-[#141414] px-2.5 py-2 font-mono text-[11px] text-neutral-200 focus:border-[#2563EB] focus:outline-none"
                   >
                     <option value="starter">Starter (₦0/mo · 1.0%)</option>
                     <option value="growth">Growth (₦12.5k · 0.5%)</option>
@@ -459,7 +459,7 @@ export function DashboardPage() {
           {user ? (
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#C4F135] to-emerald-500 text-xs font-black text-[#0A0A0A] shrink-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#2563EB] to-sky-400 text-xs font-black text-white shrink-0">
                   {(user.full_name || user.email || 'M').slice(0, 2).toUpperCase()}
                 </div>
                 <div className="min-w-0">
@@ -482,7 +482,7 @@ export function DashboardPage() {
           ) : (
             <Link
               to="/login"
-              className="flex w-full items-center justify-center rounded-xl bg-[#C4F135] py-2.5 text-xs font-extrabold text-[#0A0A0A] hover:opacity-95"
+              className="flex w-full items-center justify-center rounded-xl bg-[#2563EB] py-2.5 text-xs font-extrabold text-white hover:bg-[#1D4ED8]"
             >
               Sign In / Switch Store
             </Link>
@@ -498,7 +498,7 @@ export function DashboardPage() {
             <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <span className="font-heading text-xl font-extrabold text-white">
-                  yosell<span className="text-[#C4F135]">.</span>
+                  yosell<span className="text-[#3B82F6]">.</span>
                 </span>
                 <button
                   type="button"
@@ -521,7 +521,7 @@ export function DashboardPage() {
                         setMobileMenu(false);
                       }}
                       className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
-                        active ? 'bg-[#C4F135] text-[#0A0A0A] font-bold' : 'text-neutral-300 hover:bg-white/10'
+                        active ? 'bg-[#2563EB] text-white font-bold' : 'text-neutral-300 hover:bg-white/10'
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -537,7 +537,7 @@ export function DashboardPage() {
                 onClick={() => setMobileMenu(false)}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2 text-xs font-bold text-white"
               >
-                <Store className="h-3.5 w-3.5 text-[#C4F135]" /> Open WhatsApp Shop
+                <Store className="h-3.5 w-3.5 text-[#60A5FA]" /> Open WhatsApp Shop
               </Link>
               {user && (
                 <button
@@ -564,7 +564,7 @@ export function DashboardPage() {
             <button
               type="button"
               onClick={() => setMobileMenu(true)}
-              className="rounded-xl bg-[#0A0A0A] p-2 text-[#C4F135]"
+              className="rounded-xl bg-[#2563EB] p-2 text-white"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
@@ -579,7 +579,7 @@ export function DashboardPage() {
               onClick={() => setTab('security')}
               className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold ${
                 liveWa?.status === 'connected'
-                  ? 'bg-[#C4F135] text-[#0A0A0A]'
+                  ? 'bg-[#2563EB] text-white'
                   : 'bg-[#0A0A0A] text-white'
               }`}
             >
@@ -616,13 +616,13 @@ export function DashboardPage() {
                   className="pointer-events-none absolute inset-0 opacity-65"
                   style={{
                     background:
-                      'radial-gradient(circle at 82% 55%, rgba(234,88,12,0.52) 0%, rgba(132,204,22,0.22) 32%, rgba(8,9,9,0) 68%), repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 2px, transparent 2px, transparent 7px)',
+                      'radial-gradient(circle at 82% 55%, rgba(37,99,235,0.62) 0%, rgba(56,189,248,0.22) 34%, rgba(8,9,9,0) 68%), repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 2px, transparent 2px, transparent 7px)',
                   }}
                 />
                 <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-2.5 max-w-xl">
                     <div className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-300">
-                      <Globe className="h-3.5 w-3.5 text-[#C4F135]" />
+                      <Globe className="h-3.5 w-3.5 text-[#60A5FA]" />
                       <span>Workspace overview · {merchant?.name || 'YoSell Store'}</span>
                     </div>
                     <h1 className="font-heading text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
@@ -636,7 +636,7 @@ export function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => (liveWa?.status === 'connected' ? setTab('security') : handleConnectLiveWa(false))}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#C4F135] px-4 py-2 text-xs font-extrabold text-[#0A0A0A] hover:opacity-95 transition"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#1D4ED8] transition"
                       >
                         <QrCode className="h-3.5 w-3.5" />
                         {liveWa?.status === 'connected'
@@ -661,14 +661,14 @@ export function DashboardPage() {
                           <div className="font-mono text-3xl sm:text-4xl font-black tracking-tight text-white">
                             {conversionGauge}%
                           </div>
-                          <div className="text-[10px] font-bold text-[#C4F135]">Verified</div>
+                          <div className="text-[10px] font-bold text-[#60A5FA]">Verified</div>
                         </div>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => loadAll()}
-                      className="self-start flex h-10 w-10 items-center justify-center rounded-xl bg-[#C4F135] text-[#0A0A0A] shadow-lg hover:opacity-90 transition"
+                      className="self-start flex h-10 w-10 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-lg hover:bg-[#1D4ED8] transition"
                       title="Refresh live workspace"
                     >
                       <Bell className="h-4 w-4" />
@@ -1638,7 +1638,7 @@ export function DashboardPage() {
               type="button"
               onClick={() => setTab(item.id)}
               className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-bold transition ${
-                active ? 'text-[#C4F135]' : 'text-neutral-400'
+                active ? 'text-[#60A5FA]' : 'text-neutral-400'
               }`}
             >
               <Icon className="h-4 w-4" />
